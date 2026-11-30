@@ -673,3 +673,6 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 /* language switch on the log in screen */
 .login-lang{display:flex;justify-content:center}
 .login-lang .cur-switch{justify-content:center}
+
+/* amount in the main currency under an amount in another currency */
+.amt .amt-main{display:block}

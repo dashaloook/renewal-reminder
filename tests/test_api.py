@@ -311,10 +311,10 @@ class CurrencyTests(unittest.TestCase):
         _, err = s._validate({"reminder": {"name": "Netflix", "date": "2026-12-03", "currency": "GBP"}})
         self.assertEqual(err, "Unknown currency.")
 
-    def test_daily_job_takes_currency_from_the_profile(self):
+    def test_reminders_from_before_currencies_are_in_dollars(self):
         users = d.merge_users({"a": {"currency": "EUR"}, "b": {}}, [("a", {"id": "x", "name": "N"}), ("b", {"id": "y", "name": "M"})])
         cur = {uid: rs[0]["currency"] for uid, rs, _ in users}
-        self.assertEqual(cur, {"a": "EUR", "b": "USD"})
+        self.assertEqual(cur, {"a": "USD", "b": "USD"})  # not the profile's main currency
 
     def test_email_in_ukrainian(self):
         r, err = s._validate({"reminder": {"name": "Megogo", "date": "2026-12-03", "amount": 99, "cycle": "monthly", "daysLeft": 5, "currency": "UAH", "lang": "uk"}})
@@ -343,4 +343,4 @@ class CurrencyTests(unittest.TestCase):
         users = d.merge_users({"a": {"currency": "EUR"}}, [("a", {"id": "x", "name": "N", "currency": "UAH"}),
                                                           ("a", {"id": "y", "name": "M"}), ("a", {"id": "z", "name": "K", "currency": "GBP"})])
         cur = {r["id"]: r["currency"] for _, rs, _ in users for r in rs}
-        self.assertEqual(cur, {"x": "UAH", "y": "EUR", "z": "EUR"})  # own currency; none or unknown → the profile's
+        self.assertEqual(cur, {"x": "UAH", "y": "USD", "z": "USD"})  # own currency; none or unknown → dollars

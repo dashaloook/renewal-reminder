@@ -418,6 +418,8 @@ def test_each_reminder_keeps_its_currency_and_totals_convert(page: Page, base_ur
     start_demo(page, base_url)
     add_reminder(page, "QA Kyiv gym", amount="800", currency="UAH").get_by_role("button", name="Go to my list").click()
     expect(find(page, "QA Kyiv gym").first).to_contain_text("₴800.00")
+    expect(find(page, "QA Kyiv gym").first).to_contain_text("≈ $20.00")                 # also in the main currency (800 / 40)
+    expect(find(page, "Spotify Family").first).not_to_contain_text("≈")                  # same currency: no second amount
     expect(find(page, "Spotify Family").first).to_contain_text("$17.99")
     page.goto(base_url + "/#/dashboard")
     month = page.locator(".card", has_text="This month").first
@@ -429,6 +431,8 @@ def test_each_reminder_keeps_its_currency_and_totals_convert(page: Page, base_ur
     expect(month).to_contain_text("in EUR at today’s rate")
     expect(find(page, "Spotify Family").first).to_contain_text("$17.99")       # amounts are not changed
     expect(find(page, "QA Kyiv gym").first).to_contain_text("₴800.00")
+    expect(find(page, "QA Kyiv gym").first).to_contain_text("≈ €16.00")                  # follows the main currency (800 / 50)
+    expect(find(page, "Spotify Family").first).to_contain_text("≈ €14.39")
 
 
 def test_changing_form_currency_converts_the_typical_price(page: Page, base_url, errors):
@@ -490,3 +494,14 @@ def test_closing_the_google_window_stops_waiting_quickly(page: Page, base_url, e
     page.evaluate("window.dispatchEvent(new Event('focus'))")                 # back on the page, window closed
     expect(page.get_by_role("button", name="Try the demo without signing up")).to_be_enabled(timeout=2500)
     expect(btn).to_be_enabled()
+
+
+def test_old_dollar_reminders_marked_with_hryvnia_are_fixed_once(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    # A reminder from before 28 Nov 2026 that the first currency switch wrongly marked ₴.
+    page.evaluate("""() => { const k = Object.keys(localStorage).find((x) => { try { return JSON.parse(localStorage[x]).reminders; } catch (e) { return false; } });
+      const s = JSON.parse(localStorage[k]); const r = s.reminders.find((x) => x.name === 'iCloud+'); r.currency = 'UAH';
+      r.history = [{ type: 'created', date: '2026-11-01', text: 'Created' }]; localStorage[k] = JSON.stringify(s); localStorage.removeItem('rr-fix-cur-1'); }""")
+    page.reload()
+    expect(find(page, "iCloud+").first).to_contain_text("$2.99")
+    expect(find(page, "iCloud+").first).not_to_contain_text("₴")

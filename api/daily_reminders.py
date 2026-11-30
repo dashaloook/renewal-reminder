@@ -127,11 +127,10 @@ def merge_users(profiles, reminder_docs):
         fields = profiles.get(uid, {})
         merged = {r["id"]: r for r in (fields.get("reminders") or []) if isinstance(r, dict) and r.get("id")}
         merged.update(per.get(uid, {}))
-        cur = fields.get("currency") if fields.get("currency") in ("USD", "EUR", "UAH") else "USD"
-        # Each reminder may have its own currency; older ones use the profile's main currency.
+        # Each reminder has its own currency; ones from before currencies are in US dollars.
         # Emails and pushes use the profile's language (English for profiles from before languages).
         lang = fields.get("lang") if fields.get("lang") in ("uk", "en") else "en"
-        out.append((uid, [{**r, "currency": r.get("currency") if r.get("currency") in ("USD", "EUR", "UAH") else cur, "lang": lang}
+        out.append((uid, [{**r, "currency": r.get("currency") if r.get("currency") in ("USD", "EUR", "UAH") else "USD", "lang": lang}
                           for r in merged.values()], fields.get("push") or []))
     return out
 

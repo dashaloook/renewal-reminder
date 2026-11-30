@@ -64,10 +64,11 @@
   };
 
   // Each reminder has its own currency (r.currency); totals are shown in the main currency
-  // (the profile's), converted at today's rate. Old reminders without one are in the main currency.
+  // (the profile's), converted at today's rate. Reminders from before currencies (no r.currency)
+  // are in US dollars, the app's original default — so switching the main currency never relabels them.
   let MAIN = 'USD';
   const setMain = (c) => { MAIN = c; };
-  const curOf = (r) => r.currency || MAIN;
+  const curOf = (r) => r.currency || 'USD';
   const inMain = (r) => convert(r.amount, curOf(r), MAIN);
 
   const P = (usd, eur, uah) => ({ USD: usd, EUR: eur, UAH: uah });

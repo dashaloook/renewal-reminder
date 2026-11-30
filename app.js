@@ -40,7 +40,9 @@ const save = (s) => { try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } c
 const freshState = () => ({ reminders: R.seedReminders(), notif: false, bannerDismissed: false, stats: { ...R.SEED_STATS }, onboarded: false, authed: false, account: 'demo', user: null, loadFail: false });
 const uid = () => Math.random().toString(36).slice(2, 9);
 const rMoney = (r) => money(r.amount, R.curOf(r)); // an amount in the reminder's own currency
-const amountLine = (r) => r.amount ? `${rMoney(r)}${cyc(r.cycle).per ? ' / ' + cyc(r.cycle).per : ''}` : 'No cost';
+// The same amount in the main currency ("≈ $17.77"), only when the reminder uses another currency.
+const approx = (r) => (Number(r.amount) && R.curOf(r) !== CUR ? `≈ ${money(R.inMain(r))}` : '');
+const amountLine = (r) => r.amount ? `${rMoney(r)}${cyc(r.cycle).per ? ' / ' + cyc(r.cycle).per : ''}${approx(r) ? ` (${approx(r)})` : ''}` : 'No cost';
 
 // ---------- icons (Lucide paths) ----------
 const P = {
@@ -247,6 +249,19 @@ function App() {
   CUR = CURRENCIES.some((c) => c[0] === state.currency) ? state.currency : 'USD'; window.RR_CUR = CUR; R.setMain(CUR);
   if ((state.lang === 'uk' || state.lang === 'en') && state.lang !== L.lang()) L.setLang(state.lang);
   useEffect(() => { if (state.authed && !state.lang) update(() => ({ lang: L.lang() })); }, [state.authed, state.lang]);
+  // One-time fix (30 Nov 2026): on 27 Nov, switching the main currency marked older reminders (whose
+  // amounts were typed in dollars) with the previous main currency, e.g. iCloud+ "₴2.99". Put those
+  // back to dollars: reminders created before 28 Nov, marked ₴ or €, and not edited since.
+  useEffect(() => {
+    if (!state.authed || !state.reminders.length) return;
+    let done = false; try { done = localStorage.getItem('rr-fix-cur-1') === '1'; } catch (e) { /* ok */ }
+    if (done) return;
+    const created = (r) => ((r.history || []).find((h) => h.type === 'created') || (r.history || [])[0] || {}).date || '';
+    const edited = (r) => (r.history || []).some((h) => h.type === 'edited' && h.date >= '2026-11-27');
+    const wrong = (r) => r.currency && r.currency !== 'USD' && created(r) && created(r) < '2026-11-28' && !edited(r);
+    if (state.reminders.some(wrong)) update((s) => ({ reminders: s.reminders.map((r) => (wrong(r) ? { ...r, currency: 'USD' } : r)) }));
+    try { localStorage.setItem('rr-fix-cur-1', '1'); } catch (e) { /* ok */ }
+  }, [state.authed, state.reminders.length]);
   const reminders = QS === 'empty' ? [] : state.reminders;
   // Notifications count as "on" only if the browser really allows them on this device.
   const pushApi = window.RRPush;
@@ -459,12 +474,10 @@ function LangSwitch({ ctx, compact }) {
 
 function CurrencySwitch({ ctx, compact }) {
   // Switching converts every saved amount at today's rate (undo restores the old amounts).
-  // Main currency = what totals are shown in. Each reminder keeps its own currency; old ones
-  // that had none get the previous main currency first, so their amounts never change meaning.
-  const pick = (code) => {
-    const from = CUR; if (code === from) return;
-    ctx.update((s) => ({ currency: code, reminders: s.reminders.map((r) => (r.currency ? r : { ...r, currency: from })) }));
-  };
+  // Main currency = what totals are shown in (and the "≈" next to amounts in other currencies).
+  // Each reminder keeps its own currency.
+  const pick = (code) => { if (code !== CUR) ctx.update(() => ({ currency: code })); };
+
   const r = R.RATES; const two = (x) => x.toFixed(2);
   const rate = CUR === 'UAH' ? `$1 = ₴${two(r.USD)} · €1 = ₴${two(r.EUR)}` : CUR === 'EUR' ? `€1 = $${two(r.EUR / r.USD)} · ₴${two(r.EUR)}` : `$1 = €${two(r.USD / r.EUR)} · ₴${two(r.USD)}`;
   const lid = compact ? 'cur-lm' : 'cur-l';
@@ -807,7 +820,7 @@ function Row({ r, ctx, isNew }) {
   const open = () => { const sel = window.getSelection && String(window.getSelection()); if (!sel || !sel.trim()) ctx.openDrawer(r.id); };
   return html`<div class=${'rrow' + (isNew ? ' is-new' : '')} role="button" tabindex="0" onClick=${open} onKeyDown=${(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ctx.openDrawer(r.id); } }} aria-label=${`${isNew ? L.t('New reminder') + ', ' : ''}${L.t(r.name)}, ${L.t(amountLine(r))}, ${fmt(r.date)}, ${L.t(rel(R.daysUntil(r.date)))}, ${r.status === 'unfinished' ? L.t('unfinished decision') + ': ' + L.t(r.reason) : L.t(r.status)}${r.note ? ', ' + L.t('note') + ': ' + L.t(r.note) : ''}`}>
     <${Logo} r=${r} /><span class="nm grow col" style=${{ gap: 2 }}><span class="nm-line"><b class="h3" style=${{ fontSize: 16 }}>${r.name}</b><span class="nm-cat">/ ${cat(r.category).one}</span></span><${NoteLine} note=${r.note} row />${r.status === 'unfinished' && html`<span class="small cb row gap4 reason-inline"><${Icon} n="hourglass" c="xs" />Postponed: ${r.reason}</span>`}${(isNew || r.status === 'kept' || r.status === 'cancelled') && html`<span class="st-inline">${isNew ? html`<span class="badge t-brand">New</span>` : html`<${StatusBadge} r=${r} />`}</span>`}</span>
-    <span class="amt"><b class="h3" style=${{ fontSize: 16, display: 'block' }}>${r.amount ? rMoney(r) : '—'}</b><span class="small c3">${r.category === 'document' ? 'Expires' : cyc(r.cycle).label}</span><span class="mob-badge"><${UrgBadge} r=${r} /></span></span>
+    <span class="amt"><b class="h3" style=${{ fontSize: 16, display: 'block' }}>${r.amount ? rMoney(r) : '—'}</b>${approx(r) && html`<span class="small c3 amt-main">${approx(r)}</span>`}<span class="small c3">${r.category === 'document' ? 'Expires' : cyc(r.cycle).label}</span><span class="mob-badge"><${UrgBadge} r=${r} /></span></span>
     <span class="when"><span class="date">${fmt(r.date)}</span><${UrgBadge} r=${r} /></span><span class="st">${isNew ? html`<span class="badge t-brand">New</span>` : html`<${StatusBadge} r=${r} />`}${r.status === 'unfinished' && r.reason && html`<span class="st-reason">Postponed: ${r.reason}</span>`}</span><span class="chev c3"><${Icon} n="chevron-right" /></span>
   </div>`;
 }
