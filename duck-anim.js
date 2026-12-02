@@ -101,11 +101,13 @@ void main(){
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
     const prog = gl.createProgram();
     try { gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); } catch (e) { console.warn('[duck]', e); return () => {}; }
-    gl.linkProgram(prog); gl.useProgram(prog);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn('[duck]', gl.getProgramInfoLog(prog)); return () => {}; }
+    gl.useProgram(prog);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const U = (n) => gl.getUniformLocation(prog, n);
+    const locs = {}; const U = (n) => (n in locs ? locs[n] : (locs[n] = gl.getUniformLocation(prog, n))); // looked up once, then reused
 
     // ---- behaviour state ----
     const head = spring(26, 7.5);   // head settles with a tiny overshoot
@@ -139,8 +141,16 @@ void main(){
       [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((p) => gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE));
       gl.uniform1i(U(name), unit);
     };
-    let last = 0;
-    Promise.all(['duck-plate.jpg', 'duck-wing.png', 'duck-front.png'].map((f) => loadImg(f + v))).then(([plate, wing, front]) => {
+    let last = 0, visible = false, started = false;
+    // Start (and download the layers) only once the canvas is actually on screen — the login panel is
+    // hidden on narrow screens, where the duck should cost nothing. Pause whenever it is off screen.
+    const start = () => { if (started) return; started = true; load(); };
+    const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => {
+      visible = es.some((e) => e.isIntersecting);
+      if (visible) { start(); if (started && ready && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+    }) : null;
+    let ready = false;
+    const load = () => Promise.all(['duck-plate.jpg', 'duck-wing.png', 'duck-front.png'].map((f) => loadImg(f + v))).then(([plate, wing, front]) => {
       if (dead) return;
       setTex(0, plate, 'uPlate'); setTex(1, wing, 'uWing'); setTex(2, front, 'uFront');
       gl.uniform2f(U('uRes'), W, H);
@@ -150,14 +160,20 @@ void main(){
       gl.uniform4f(U('uBellR'), ...BELL.r); gl.uniform2f(U('uBellPivot'), ...BELL.pivot);
       gl.viewport(0, 0, W, H);
       mode = fieldMode(document.activeElement);
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
+      ready = true; last = performance.now();
+      if (visible || !io) raf = requestAnimationFrame(frame);
     }).catch((e) => console.warn('[duck] layers failed to load', e));
+    if (io) io.observe(canvas); else start();
+
+    // The browser can drop the graphics context (GPU reset, too many tabs): stop and let the still picture show.
+    const onLost = (e) => { e.preventDefault(); dead = true; cancelAnimationFrame(raf); raf = 0; canvas.classList.remove('is-on'); };
+    canvas.addEventListener('webglcontextlost', onLost);
 
     const gm = new Float32Array(6), sp = new Float32Array(18);
     let shown = false;
     function frame(now) {
       if (dead) return;
+      if (io && !visible) { raf = 0; return; }   // off screen: stop; the observer restarts it
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (document.hidden || dt <= 0) return;
@@ -198,7 +214,7 @@ void main(){
     }
 
     return () => {
-      dead = true; cancelAnimationFrame(raf);
+      dead = true; cancelAnimationFrame(raf); if (io) io.disconnect(); canvas.removeEventListener('webglcontextlost', onLost);
       document.removeEventListener('focusin', onFocus); document.removeEventListener('focusout', onBlur); document.removeEventListener('keydown', onKey);
       const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext();
     };
