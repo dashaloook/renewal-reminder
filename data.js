@@ -174,7 +174,8 @@
       if (r.cycle === 'one-time' || r.status === 'cancelled') return r;
       let d = parse(r.date); const anchor = d.getDate(); let g = 0;
       while (d < today() && g++ < 200) d = step(d, r.cycle, anchor);
-      return { ...r, date: iso(d) };
+      // A free trial whose end date has passed is now a paid subscription.
+      return { ...r, date: iso(d), ...(r.trial && g > 0 ? { trial: false } : {}) };
     });
   }
 

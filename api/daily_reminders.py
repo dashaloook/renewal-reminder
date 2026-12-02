@@ -173,6 +173,10 @@ def lookup_emails(sa, token, uids):
     return found
 
 
+def per_uk(r):
+    return {"weekly": " на тиждень", "monthly": " на місяць", "yearly": " на рік"}.get(r.get("cycle"), "")
+
+
 def notif_copy(r, n, follow_up=False):
     """Notification wording (same rules as notifCopy in app.js), in the profile's language."""
     name = str(r.get("name", ""))[:80]
@@ -182,6 +186,9 @@ def notif_copy(r, n, follow_up=False):
         if follow_up:
             return f"Час вирішити щодо {name}", "Ти просив(-ла) нагадати сьогодні. Це на хвилинку."
         when = "сьогодні" if n <= 0 else "завтра" if n == 1 else f"через {uk_days(n)}"
+        if r.get("trial") is True:
+            then = f"Далі — {money_str(amount, r.get('currency'))}{per_uk(r)}. " if has_amount else ""
+            return f"{name}: пробний період закінчується {when}", f"{then}Не потрібно — скасуй до кінця пробного."
         if r.get("category") == "document":
             return f"{name}: спливає {when}", ("Перевір, що потрібно для продовження." if n <= 0 else "Почни продовжувати вже зараз, щоб не спливло.")
         per = {"weekly": " на тиждень", "monthly": " на місяць", "yearly": " на рік"}.get(r.get("cycle"), "")
@@ -191,6 +198,10 @@ def notif_copy(r, n, follow_up=False):
     if follow_up:
         return f"Time to decide on {name}", "You asked us to remind you today. It only takes a moment."
     when = "today" if n <= 0 else "tomorrow" if n == 1 else f"in {n} days"
+    if r.get("trial") is True:
+        per_t = {"weekly": " a week", "monthly": " a month", "yearly": " a year"}.get(r.get("cycle"), "")
+        then = f"Then it’s {money_str(amount, r.get('currency'))}{per_t}. " if has_amount else ""
+        return f"{name}: free trial ends {when}", f"{then}Don’t need it? Cancel before the trial ends."
     if r.get("category") == "document":
         return f"{name} expires {when}", ("Check what you need to renew it." if n <= 0 else "Start renewing it now, so it doesn’t run out.")
     per = {"weekly": " a week", "monthly": " a month", "yearly": " a year"}.get(r.get("cycle"), "")
@@ -231,6 +242,8 @@ def run(env=None, dry=False, today=None, load_fn=None, lookup_fn=None, send_fn=N
 
     users = [u if len(u) == 3 else (u[0], u[1], []) for u in users]
     due = [(uid, r, d, n, subs) for uid, rs, subs in users for r in rs if isinstance(r, dict) for ok, d, n in [due_today(r, today)] if ok]
+    # A free trial counts only up to its own end date; once the date has rolled on, it's a paid subscription.
+    due = [(uid, ({**r, "trial": r.get("trial") is True and str(r.get("date")) == d.isoformat()}), d, n, subs) for uid, r, d, n, subs in due]
     # emailedOn = the app already sent this reminder today (saved on/after its reminder day).
     due_mail = [x for x in due if x[1].get("channel") == "email" and x[1].get("emailedOn") != today.isoformat()] if only != "push" else []
     due_push = [x for x in due if x[1].get("channel") != "email"] if only != "email" else []
@@ -276,7 +289,9 @@ def run(env=None, dry=False, today=None, load_fn=None, lookup_fn=None, send_fn=N
             continue
         amount = r.get("amount") or 0
         subject, text, body = build_email({"id": str(r.get("id", "")) or None, "name": str(r["name"])[:80], "date": d.isoformat(), "amount": float(amount) if isinstance(amount, (int, float)) else 0.0,
-                                           "cycle": r.get("cycle") if r.get("cycle") in ("weekly", "monthly", "yearly", "one-time") else "monthly", "daysLeft": n})
+                                           "cycle": r.get("cycle") if r.get("cycle") in ("weekly", "monthly", "yearly", "one-time") else "monthly", "daysLeft": n,
+                                           # the reminder's own currency and the profile's language (they were missing: emails came in English and dollars)
+                                           "currency": r.get("currency", "USD"), "lang": r.get("lang", "en"), "trial": r.get("trial") is True})
         try:
             send(secret, sender, to, subject, text, body)
             summary["sent"] += 1

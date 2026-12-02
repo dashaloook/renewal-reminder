@@ -339,6 +339,37 @@ class CurrencyTests(unittest.TestCase):
         self.assertEqual(d.notif_copy(rs["a"], 3), ("Netflix: списання через 3 дні", "Ще варте $7.99 на місяць? Хвилинка — і вирішено."))
         self.assertEqual(d.notif_copy(rs["b"], 1)[0], "Netflix renews tomorrow")   # profiles from before languages: English
 
+    def test_daily_email_uses_the_reminders_language_currency_and_trial(self):
+        subjects = []
+        env = {**BREVO, "FIREBASE_SERVICE_ACCOUNT": "{}", "VAPID_PRIVATE_KEY": "k"}
+        users = d.merge_users({"a": {"lang": "uk"}}, [("a", R(id="t", name="YouTube Premium", amount=99, currency="UAH", trial=True))])
+        d.run(env=env, today=DailyJobTests.T, load_fn=lambda: users, lookup_fn=lambda ids: {"a": "a@x"},
+              send_fn=lambda *a: subjects.append((a[3], a[4])), push_fn=lambda *a: None)
+        subject, text = subjects[0]
+        self.assertIn("пробний період YouTube Premium закінчується", subject)   # Ukrainian, as the profile
+        self.assertIn("₴99.00", text)                                           # in hryvnias, not dollars
+
+    def test_trial_counts_only_until_its_end_date(self):
+        subjects = []
+        env = {**BREVO, "FIREBASE_SERVICE_ACCOUNT": "{}", "VAPID_PRIVATE_KEY": "k"}
+        rolled = R(id="t", name="Duolingo", date="2026-10-01", trial=True)   # trial ended in October; next charge is 1 December
+        d.run(env=env, today=DailyJobTests.T, load_fn=lambda: [("a", [rolled], [])], lookup_fn=lambda ids: {"a": "a@x"},
+              send_fn=lambda *a: subjects.append(a[3]), push_fn=lambda *a: None)
+        self.assertIn("Duolingo renews", subjects[0])
+
+    def test_free_trial_email_and_push(self):
+        r, err = s._validate({"reminder": {"name": "Duolingo", "date": "2026-12-03", "amount": 12.99, "cycle": "monthly", "daysLeft": 1, "trial": True}})
+        self.assertIsNone(err)
+        subject, text, _ = s.build_email(r)
+        self.assertIn("Reminder: your Duolingo free trial ends tomorrow", subject)
+        self.assertIn("Then you pay: $12.99 / month", text)
+        _, err = s._validate({"reminder": {"name": "N", "date": "2026-12-03", "trial": "yes"}})
+        self.assertEqual(err, "trial must be true or false.")
+        self.assertEqual(d.notif_copy({"name": "Duolingo", "amount": 12.99, "cycle": "monthly", "trial": True}, 1),
+                         ("Duolingo: free trial ends tomorrow", "Then it’s $12.99 a month. Don’t need it? Cancel before the trial ends."))
+        self.assertEqual(d.notif_copy({"name": "Duolingo", "amount": 99, "currency": "UAH", "cycle": "monthly", "trial": True, "lang": "uk"}, 2),
+                         ("Duolingo: пробний період закінчується через 2 дні", "Далі — ₴99.00 на місяць. Не потрібно — скасуй до кінця пробного."))
+
     def test_daily_job_keeps_each_reminders_own_currency(self):
         users = d.merge_users({"a": {"currency": "EUR"}}, [("a", {"id": "x", "name": "N", "currency": "UAH"}),
                                                           ("a", {"id": "y", "name": "M"}), ("a", {"id": "z", "name": "K", "currency": "GBP"})])
