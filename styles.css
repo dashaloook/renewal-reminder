@@ -765,3 +765,6 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 @keyframes rr-grow-y{from{transform:scaleY(0)}}
 @keyframes rr-grow-x{from{transform:scaleX(0)}}
 @media (max-width:860px){.toast{animation:toast-down .2s var(--ease-out)}}  /* phones: toast sits at the top, so it drops down */
+
+/* Plans under the amount (Individual · ₴99): pick one to fill the price, or type your own */
+.plan-chips{gap:8px;margin-top:4px}
