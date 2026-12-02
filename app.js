@@ -1059,6 +1059,9 @@ function CreateForm({ ctx, editId }) {
   const set = (k, v) => {
     setF((x) => (k === 'date' ? { ...x, date: v, remind: fitRemind(pref, v) } : { ...x, [k]: v })); setDirty(true); if (errors[k]) setErrors((e) => ({ ...e, [k]: undefined }));
   };
+  // However the date got here (typed, picked from a service, or an older reminder opened for editing),
+  // the "remind me" choice must fit before it: 7 days can't be picked for a charge in 6 days.
+  useEffect(() => { const l = leadDays(f.date); const bad = l !== null && (l < 1 ? f.remind !== 0 : (f.remind < 1 || f.remind > l)); if (bad) setF((x) => ({ ...x, remind: fitRemind(pref, x.date) })); }, [f.date, f.remind]);
   const rank = (n, k) => { n = n.toLowerCase(); if (n.startsWith(k)) return 0; if (n.split(/[\s+]+/).some((w) => w.startsWith(k))) return 1; return n.includes(k) ? 2 : 9; };
   const results = q.trim() ? R.TEMPLATES.map((t) => [t, rank(t.name, q.trim().toLowerCase())]).filter(([, r]) => r < 9).sort((a, b) => a[1] - b[1]).map(([t]) => t) : R.TEMPLATES.filter((t) => t.category === 'subscription').slice(0, 8);
   useEffect(() => { try { const n = loading ? null : sessionStorage.getItem('rr-tpl'); if (n && !editId) { sessionStorage.removeItem('rr-tpl'); const t = R.TEMPLATES.find((x) => x.name === n); if (t) applyTpl(t); } } catch (e) { /* ok */ } }, [loading]);
