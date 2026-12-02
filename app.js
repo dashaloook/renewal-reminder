@@ -738,7 +738,7 @@ function Login({ ctx, mode = 'login' }) {
       </form>
     </div>
     <aside class="login-side" aria-hidden="true">
-      <img class="login-art" src="login-duck.jpg" width="960" height="1440" alt="" />
+      <img class="login-art" src="login-duck.jpg?v=202612021033" width="960" height="1440" alt="" />
     </aside>
   </main>`;
 }
