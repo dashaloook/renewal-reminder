@@ -107,6 +107,7 @@ def test_onboarding_adds_picked_services(page: Page, base_url, errors):
     page.goto(base_url + "/#/reminders")
     expect(find(page, "Telegram Premium")).to_contain_text("$35.99")      # dollars by default
     expect(find(page, "Claude")).to_contain_text("$100.00")
+    expect(find(page, "Claude")).to_contain_text("Max 5×")                # the chosen plan is shown
 
 
 def test_claude_is_listed_right_after_chatgpt(page: Page, base_url, errors):
@@ -561,3 +562,24 @@ def test_choice_groups_take_one_tab_stop_and_arrow_keys(page: Page, base_url, er
     expect(group.get_by_role("radio", name="14 days")).to_be_focused()
     page.keyboard.press("Home")
     expect(group.get_by_role("radio", name="1 day")).to_have_attribute("aria-checked", "true")
+
+
+def test_plan_and_free_trial_are_saved_and_shown(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/new")
+    page.locator(".chip", has_text="YouTube Premium").first.click()
+    page.get_by_role("radiogroup", name="YouTube Premium plan").get_by_role("radio", name=re.compile("Family")).click()
+    page.locator("#f-amount").fill("21.50")                                   # own price, plan stays Family
+    expect(page.get_by_role("radio", name=re.compile("Family"))).to_have_attribute("aria-checked", "true")
+    page.get_by_role("switch", name=re.compile("Free trial")).check()
+    expect(page.locator("label[for=f-date]")).to_contain_text("Trial ends")
+    expect(page.get_by_role("radiogroup", name="Remind me (days before)").get_by_role("radio", name="3 days")).to_have_attribute("aria-checked", "true")
+    pick_date(page, "f-date", iso(10))
+    page.get_by_role("button", name="Save reminder").click()
+    page.get_by_role("dialog", name=re.compile("Added")).get_by_role("button", name="Go to my list").click()
+    row = find(page, "YouTube Premium").filter(has_text="Free trial")
+    expect(row).to_contain_text("Family")
+    row.first.click()
+    drawer = page.get_by_role("dialog", name="YouTube Premium")
+    expect(drawer).to_contain_text("Trial ends")
+    expect(drawer).to_contain_text("After the trial")

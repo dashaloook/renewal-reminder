@@ -93,8 +93,11 @@ def _validate(data):
     lang = r.get("lang", "en")
     if lang not in LANGS:
         return None, "Unknown language."
+    trial = r.get("trial", False)
+    if not isinstance(trial, bool):
+        return None, "trial must be true or false."
     return {"name": name.strip(), "date": date, "amount": float(amount), "cycle": cycle, "daysLeft": days, "id": rid,
-            "currency": currency, "lang": lang}, None
+            "currency": currency, "lang": lang, "trial": trial}, None
 
 
 LANGS = ("uk", "en")
@@ -181,6 +184,19 @@ def build_email(r):
              "decide": "Decide before the charge: keep it, cancel it on the service’s website, or postpone the decision.",
              "open_t": "Open this reminder", "button": "Open Renewal Reminder",
              "why": "You get this email because you set an email reminder for this renewal in Renewal Reminder. To stop it, open the reminder and switch it to Browser, or delete it."}
+    if r.get("trial"):  # a free trial: the date is when it turns into a paid subscription
+        if lang == "uk":
+            w.update({"subject": f"Нагадування: пробний період {r['name']} закінчується {when or 'скоро'} ({day})",
+                      "head": f"Пробний період {name} закінчується {html.escape(when) if when else 'скоро'}",
+                      "head_t": f"Пробний період {r['name']} закінчується {when + ' — ' if when else ''}{day}.",
+                      "date": "Пробний період до", "amount": "Далі платно",
+                      "decide": "Якщо не плануєш платити, скасуй до кінця пробного періоду — інакше почнеться списання."})
+        else:
+            w.update({"subject": f"Reminder: your {r['name']} free trial ends {when or 'soon'} ({day})",
+                      "head": f"Your {name} free trial ends {html.escape(when) if when else 'soon'}",
+                      "head_t": f"Your {r['name']} free trial ends {when + ' ' if when else ''}on {day}.",
+                      "date": "Trial ends", "amount": "Then you pay",
+                      "decide": "Don’t want to pay? Cancel before the trial ends, or the first charge goes through."})
     # The charge date in the subject keeps different reminders apart in Gmail.
     subject = w["subject"][:120]
     text = (f"{w['hi']}\n\n{w['head_t']}"

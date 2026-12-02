@@ -95,6 +95,9 @@ test('reminder records are validated', async () => {
   await assertFails(setDoc(at('g'), reminder('g', { link: 'x'.repeat(501) })));            // link too long
   await assertFails(setDoc(at('h'), reminder('h', { history: Array(201).fill({ type: 'edited' }) })));
   await assertSucceeds(setDoc(at('ok'), reminder('ok', { note: 'x'.repeat(1000), emailedOn: '2026-11-25' })));
+  await assertSucceeds(setDoc(at('tr'), reminder('tr', { plan: 'Family', trial: true })));               // plan and free trial
+  await assertFails(setDoc(at('t1'), reminder('t1', { trial: 'yes' })));                              // trial must be true/false
+  await assertFails(setDoc(at('p1'), reminder('p1', { plan: 'x'.repeat(41) })));                      // plan name too long
 });
 
 // ---- server-only and everything else
