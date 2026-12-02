@@ -128,6 +128,7 @@
     'Added. We’ll remind you on': 'Додано. Нагадаємо', 'It’s already on your dashboard and in your list.': 'Воно вже на головній і в списку.', 'Add another': 'Додати ще', 'Go to my list': 'До списку',
     'Renews': 'Списання', 'Expires': 'Спливає', '· reminder': '· нагадування', 'by email': 'на email', 'in the browser': 'у браузері', 'in this browser': 'у цьому браузері',
     'Email reminder is set.': 'Нагадування на email готове.', 'We’ll email': 'Напишемо на', 'Email reminders need a real account.': 'Для нагадувань на email потрібен справжній акаунт.',
+    'Notifications are on, so we’ll remind you in this browser on': 'Сповіщення увімкнено, тож нагадаємо тобі в цьому браузері',
     'You’re all set.': 'Усе готово.', '— even if the app is closed': '— навіть коли застосунок закритий', ', even when the app is closed': ', навіть коли застосунок закритий',
 
     // ---- decide later ----
