@@ -741,22 +741,8 @@ function Login({ ctx, mode = 'login' }) {
     </div>
     <aside class="login-side" aria-hidden="true">
       <img class="login-art" src="login-duck.jpg?v=202612021127" width="960" height="1440" alt="" />
-      <${DuckArt} />
     </aside>
   </main>`;
-}
-
-// Animated duck over the static picture (duck-anim.js). The <img> stays underneath as the fallback:
-// no WebGL, layers still loading, or “reduce motion” switched on → the still illustration.
-function DuckArt() {
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!window.RRDuck || !ref.current) return undefined;
-    let reduce = false; try { reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* ok */ }
-    if (reduce) return undefined;
-    return window.RRDuck.mount(ref.current, { v: '202612021328' });
-  }, []);
-  return html`<canvas class="login-anim" ref=${ref} width="960" height="1440"></canvas>`;
 }
 
 // ---------- Dashboard ----------
