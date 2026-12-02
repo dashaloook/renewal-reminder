@@ -676,3 +676,7 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 
 /* amount in the main currency under an amount in another currency */
 .amt .amt-main{display:block}
+
+/* login side panel: the full illustration from Figma (Login illustration — Duck at laptop) */
+.login-side{padding:0;overflow:hidden;position:sticky;top:0;height:100vh;background:#E4DCFB}
+.login-art{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 45%}

@@ -737,13 +737,8 @@ function Login({ ctx, mode = 'login' }) {
           : html`Remembered it? <a class="link" href="#/login">Back to log in</a>`}</p>
       </form>
     </div>
-    <aside class="login-side" aria-label="Why Renewal Reminder">
-      <img class="mascot" src="duck-wave.png" width="240" height="240" alt="" />
-      <div class="card pad24 col gap12" style=${{ width: '100%', boxShadow: 'var(--shadow-m)', border: 0 }}>
-        <div class="row" style=${{ justifyContent: 'space-between' }}><span class="small c3">${`${L.date(R.today(), { month: 'long' })} so far`}</span><span class="badge t-brand">Demo data</span></div>
-        <div class="row gap12"><span class="logo" style=${{ background: 'var(--success-subtle)', color: 'var(--success)' }}><${Icon} n="circle-check" /></span><b class="h3">No unwanted charges this month</b></div>
-        <p class="c2" style=${{ margin: 0 }}>7 of 8 renewals were decided before the charge date. Every “keep” and “cancel” was a choice, not an accident.</p>
-      </div>
+    <aside class="login-side" aria-hidden="true">
+      <img class="login-art" src="login-duck.jpg" width="960" height="1440" alt="" />
     </aside>
   </main>`;
 }
