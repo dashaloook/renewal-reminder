@@ -415,7 +415,7 @@ def test_currency_defaults_to_dollars_and_can_switch(page: Page, base_url, error
     expect(page.locator(".cur-rate")).to_contain_text("₴40.00")                # today's rate is shown
     expect(page.locator(".onb3-svc.on")).to_contain_text("$17.99")             # Netflix Standard
     cur.get_by_role("radio", name="Hryvnia").click()
-    expect(page.locator(".onb3-svc.on")).to_contain_text("₴719.60")            # 17.99 × 40
+    expect(page.locator(".onb3-svc.on")).to_contain_text("₴279.00")            # Netflix has its own Ukrainian price (not 17.99 × 40)
     page.get_by_role("button", name=re.compile("^Megogo")).click()
     page.get_by_role("button", name="Add 2 reminders").click()
     page.get_by_role("button", name="Go to my dashboard").click()
@@ -533,3 +533,31 @@ def test_form_picks_a_service_first_then_shows_its_details(page: Page, base_url,
     page.get_by_role("button", name="Choose another service").click()
     expect(page.locator("#tpl")).to_be_focused()
     expect(page.locator("#f-name")).to_have_count(0)
+
+
+def test_services_with_a_ukrainian_price_use_it_in_hryvnias(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/new")
+    page.locator(".chip", has_text="YouTube Premium").first.click()
+    page.get_by_label("Currency").select_option("UAH")
+    expect(page.locator("#f-amount")).to_have_value("99")                     # real Ukrainian price, not 13.99 × 40
+    plans = page.get_by_role("radiogroup", name="YouTube Premium plan")
+    expect(plans).to_contain_text("₴179.00")
+    page.get_by_label("Currency").select_option("USD")
+    expect(page.locator("#f-amount")).to_have_value("13.99")
+
+
+def test_choice_groups_take_one_tab_stop_and_arrow_keys(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/new")
+    page.locator(".chip", has_text="Netflix").first.click()
+    group = page.get_by_role("radiogroup", name="Remind me (days before)")
+    focusable = group.locator('[role="radio"][tabindex="0"]')
+    expect(focusable).to_have_count(1)                                        # one Tab stop: the chosen option
+    expect(focusable).to_have_attribute("aria-checked", "true")
+    focusable.focus()
+    page.keyboard.press("ArrowRight")
+    expect(group.get_by_role("radio", name="14 days")).to_have_attribute("aria-checked", "true")
+    expect(group.get_by_role("radio", name="14 days")).to_be_focused()
+    page.keyboard.press("Home")
+    expect(group.get_by_role("radio", name="1 day")).to_have_attribute("aria-checked", "true")

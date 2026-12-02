@@ -790,3 +790,6 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
   .form-card{padding:20px}
   .svc-head>.logo{display:none}   /* phones: the fields get the full width */
 }
+
+/* Login illustration: WebP (≈30 KB) on wide screens; phones and tablets, where the side is hidden, get a 1×1 placeholder and download nothing */
+.login-side picture{display:contents}
