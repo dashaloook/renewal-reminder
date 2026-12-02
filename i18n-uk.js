@@ -129,6 +129,7 @@
     'Renews': 'Списання', 'Expires': 'Спливає', '· reminder': '· нагадування', 'by email': 'на email', 'in the browser': 'у браузері', 'in this browser': 'у цьому браузері',
     'Email reminder is set.': 'Нагадування на email готове.', 'We’ll email': 'Напишемо на', 'Email reminders need a real account.': 'Для нагадувань на email потрібен справжній акаунт.',
     'Notifications are on, so we’ll remind you in this browser on': 'Сповіщення увімкнено, тож нагадаємо тобі в цьому браузері',
+    'Edit reminder': 'Змінити нагадування',
     'You’re all set.': 'Усе готово.', '— even if the app is closed': '— навіть коли застосунок закритий', ', even when the app is closed': ', навіть коли застосунок закритий',
 
     // ---- decide later ----
@@ -285,6 +286,7 @@
     [/^This removes the reminder, its note and history from Renewal Reminder\. It doesn’t cancel your (.+) subscription\.$/, (m) => `Зникнуть нагадування, нотатка та історія. Саму підписку ${tr(m[1])} це не скасує.`],
     [/^Pick a date on or before (.+) — after that, (.+) renews before you decide\.$/, (m) => `Обери дату не пізніше ${m[1]} — інакше ${m[2]} продовжиться раніше, ніж ти вирішиш.`],
     [/^Not later than (.+): after that, (.+) renews before you decide\.$/, (m) => `Не пізніше ${m[1]}: інакше ${m[2]} продовжиться раніше, ніж ти вирішиш.`],
+    [/^(This charge is today|This charge date has passed), so it may already have gone through\. (?:Pick a reminder before the next one on (.+)\.|Pick when to remind you\.)$/, (m) => `${m[1] === 'This charge is today' ? 'Списання сьогодні' : 'Дата списання минула'}, тож гроші, можливо, вже списали. ${m[2] ? `Обери нагадування до наступного списання ${m[2]}.` : 'Обери, коли нагадати.'}`],
     [/^Pick a reminder before the next one on (.+)\.$/, (m) => `Обери нагадування до наступного списання ${m[1]}.`],
     // toasts
     [/^(.+): marked as cancelled$/, (m) => `${m[1]}: скасовано — мінус одна витрата 💪`],
