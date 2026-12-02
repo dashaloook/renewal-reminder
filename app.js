@@ -574,6 +574,8 @@ const ONB = [
   { name: 'Google One', group: 'Cloud & tools', plans: [['100 GB', P3(1.99, 1.99, 79)], ['2 TB', P3(9.99, 9.99, 339)]], def: 0, days: 14 },
   { name: 'Adobe Creative Cloud', group: 'Cloud & tools', plans: [['Photography', P3(19.99, 11.99, 829)], ['All Apps', P3(59.99, 62.99, 2499)]], def: 0, days: 27 },
 ];
+// The same plans are offered in the reminder form when one of these services is picked (one source of prices).
+ONB.forEach((o) => { const t = R.TEMPLATES.find((x) => x.name === (o.tpl || o.name)); if (t && o.plans.length > 1) t.plans = o.plans; });
 const ONB_GROUPS = ['Video & music', 'AI', 'Social', 'Cloud & tools'];
 const onbTone = (s) => (R.TEMPLATES.find((t) => t.name === (s.tpl || s.name)) || {}).tone || 'lavender';
 const ONB_DEFAULT = [ONB[0].name]; // only the first service is preselected
@@ -1106,10 +1108,17 @@ function CreateForm({ ctx, editId }) {
   const typed = f.name.trim().toLowerCase();
   const dup = typed && ctx.state.reminders.find((x) => x.status !== 'cancelled' && x.name.trim().toLowerCase() === typed && (!editing || x.id !== editing.id));
   const dupName = dup ? dup.name : '';
-  const tplData = tpl && R.TEMPLATES.find((t) => t.name === tpl);
+  // A known service: picked from Quick start, or typed/opened with the same name (so editing YouTube Premium shows its plans too).
+  const tplData = R.TEMPLATES.find((t) => t.name === (tpl || f.name.trim()));
   const priceFromTpl = !!(tplData && R.priceOf(tplData, f.currency) && String(R.priceOf(tplData, f.currency)) === String(f.amount));
+  // Plans (Individual, Family…) with typical prices. Picking one fills the amount; the amount stays editable,
+  // and a price that matches no plan simply leaves none selected.
+  const plans = tplData && tplData.plans ? tplData.plans : null;
+  const planPrice = (p, cur) => R.priceOf({ base: tplData.base, prices: p[1] }, cur);
+  const planIdx = plans ? plans.findIndex((p) => String(planPrice(p, f.currency)) === String(f.amount)) : -1;
+  const pickPlan = (p) => { setDirty(true); setErrors((e) => ({ ...e, amount: undefined })); setF((x) => ({ ...x, amount: String(planPrice(p, x.currency)), cycle: p[2] || tplData.cycle })); };
   // Changing the currency of a typical price converts it; a price the person typed stays as typed.
-  const setCur = (c) => { setDirty(true); setF((x) => ({ ...x, currency: c, amount: priceFromTpl ? String(R.priceOf(tplData, c)) : x.amount })); };
+  const setCur = (c) => { setDirty(true); setF((x) => ({ ...x, currency: c, amount: planIdx >= 0 ? String(planPrice(plans[planIdx], c)) : priceFromTpl ? String(R.priceOf(tplData, c)) : x.amount })); };
   return html`<div class="col gap4"><span class="small c3">My reminders › ${editing ? 'Edit' : 'New'}</span><div class="page-head"><h1 class="h1">${editing ? `Edit ${editing.name}` : 'Add a reminder'}</h1><${Btn} v="ghost" sm icon="x" class="ph-add" onClick=${cancel}>Cancel<//></div><p class="body-l c2" style=${{ margin: 0 }}>Pick a service to prefill, or enter it yourself. Takes about 30 seconds.</p></div>
   <form class="form-layout" onSubmit=${submit} noValidate>
     <div class="card col gap24" style=${{ padding: 32, borderRadius: 16 }}>
@@ -1129,7 +1138,8 @@ function CreateForm({ ctx, editId }) {
         <div class="field"><label for="f-cat">Category</label><select id="f-cat" class="input" value=${f.category} onChange=${(e) => set('category', e.target.value)}>${R.CATEGORIES.map((c) => html`<option value=${c.id}>${c.one}</option>`)}</select></div>
       </div>
       ${!isDoc && html`<div class="field"><label for="f-amount">Amount (optional)</label><div class="amount-row"><select class="input cur-select" aria-label="Currency" value=${f.currency} onChange=${(e) => setCur(e.target.value)}>${CURRENCIES.map(([c, sym]) => html`<option value=${c} key=${c}>${sym} ${c}</option>`)}</select><div class="input-wrap grow"><span style=${{ position: 'absolute', left: 16, top: 13 }} class="c2 body-l" aria-hidden="true">${curSym(f.currency)}</span><input id="f-amount" inputmode="decimal" class=${'input' + (errors.amount || amountBad ? ' err' : '')} style=${{ paddingLeft: 32 }} placeholder="0.00" value=${f.amount} aria-invalid=${!!(errors.amount || amountBad)} aria-describedby="e-amount" onInput=${(e) => set('amount', e.target.value)} /></div></div>
-        ${errors.amount || amountBad ? html`<span class="msg err" id="e-amount"><${Icon} n="info" c="xs" />Use numbers only, like 9.99.</span>` : priceFromTpl ? html`<span class="msg hint" id="e-amount">Typical ${tpl} price. Change it if yours differs.</span>` : null}</div>
+        ${plans && html`<div class="row wrap plan-chips" role="radiogroup" aria-label=${`${tplData.name} plan`}>${plans.map((p, i) => html`<button type="button" key=${p[0]} class="chip sm" role="radio" aria-checked=${planIdx === i} onClick=${() => pickPlan(p)}>${planIdx === i && html`<${Icon} n="check" c="xs" />`}${p[0]}${' · '}${money(planPrice(p, f.currency), f.currency)}</button>`)}</div>`}
+        ${errors.amount || amountBad ? html`<span class="msg err" id="e-amount"><${Icon} n="info" c="xs" />Use numbers only, like 9.99.</span>` : planIdx >= 0 ? html`<span class="msg hint" id="e-amount">Typical ${`${tplData.name} ${plans[planIdx][0]}`} price. Change it if yours differs.</span>` : priceFromTpl ? html`<span class="msg hint" id="e-amount">Typical ${tplData.name} price. Change it if yours differs.</span>` : plans && f.amount ? html`<span class="msg hint" id="e-amount">Your own price. It’s saved as you typed it.</span>` : null}</div>
       <div class="field"><span class="flabel" id="cy-l">Billing cycle</span><div class="seg cycle-seg" role="radiogroup" aria-labelledby="cy-l">${R.CYCLES.map((c) => html`<button type="button" role="radio" aria-checked=${f.cycle === c.id} onClick=${() => set('cycle', c.id)}>${c.label}</button>`)}</div>
         <select class="input cycle-select" aria-labelledby="cy-l" value=${f.cycle} onChange=${(e) => set('cycle', e.target.value)}>${R.CYCLES.map((c) => html`<option value=${c.id}>${c.label}</option>`)}</select></div>`}
       <div class="field"><label for="f-date">${isDoc ? 'Expiry date' : 'Next charge date'} <span aria-hidden="true">*</span></label><${DateField} id="f-date" className=${errors.date ? 'err' : past ? 'warn' : ''} value=${f.date} invalid=${!!errors.date} describedBy="e-date" onChange=${(v) => set('date', v)} />
