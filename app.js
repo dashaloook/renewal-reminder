@@ -1052,6 +1052,9 @@ function CreateForm({ ctx, editId }) {
   const [f, setF] = useState(editing ? { ...editing, currency: R.curOf(editing), amount: editing.amount ? String(editing.amount) : '' } : blank);
   const [dirty, setDirty] = useState(false); const [errors, setErrors] = useState({}); const [saving, setSaving] = useState(false); const [done, setDone] = useState(null);
   const [q, setQ] = useState(''); const [open, setOpen] = useState(false); const [hi, setHi] = useState(0); const [tpl, setTpl] = useState(null);
+  // Two stages for a new reminder: pick a service (or 'Enter manually'), then its details. Editing opens on the details.
+  const [manualOn, setManualOn] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(!!(editing && (editing.link || editing.note)));
   const loading = useLoading('form');
   const REMIND_OPTS = [1, 3, 7, 14, 30];
   const [pref, setPref] = useState(editing ? editing.remind : 7); // the lead time the person actually asked for
@@ -1068,7 +1071,9 @@ function CreateForm({ ctx, editId }) {
   const results = q.trim() ? R.TEMPLATES.map((t) => [t, rank(t.name, q.trim().toLowerCase())]).filter(([, r]) => r < 9).sort((a, b) => a[1] - b[1]).map(([t]) => t) : R.TEMPLATES.filter((t) => t.category === 'subscription').slice(0, 8);
   useEffect(() => { try { const n = loading ? null : sessionStorage.getItem('rr-tpl'); if (n && !editId) { sessionStorage.removeItem('rr-tpl'); const t = R.TEMPLATES.find((x) => x.name === n); if (t) applyTpl(t); } } catch (e) { /* ok */ } }, [loading]);
   const applyTpl = (t) => { setF((x) => ({ ...x, link: t.url || x.link || '', name: t.name, category: t.category, amount: R.priceOf(t, x.currency) ? String(R.priceOf(t, x.currency)) : '', cycle: t.cycle, tone: t.tone })); setTpl(t.name); setQ(''); setOpen(false); setDirty(true); setErrors({}); setTimeout(() => { const el = document.getElementById(f.date ? 'f-amount' : 'f-date'); if (el) el.focus(); }, 0); };
-  const manual = () => { setF((x) => ({ ...blank, name: q.trim() })); setTpl(null); setOpen(false); setQ(''); setTimeout(() => document.getElementById('f-name').focus(), 0); };
+  const manual = () => { setF((x) => ({ ...blank, name: q.trim() })); setTpl(null); setManualOn(true); setOpen(false); setQ(''); setTimeout(() => { const el = document.getElementById('f-name'); if (el) el.focus(); }, 0); };
+  // Back to the service list; what's tied to the old service (name, price, link…) goes, the date stays.
+  const changeSvc = () => { setF((x) => ({ ...blank, date: x.date, remind: x.remind, channel: x.channel })); setTpl(null); setManualOn(false); setErrors({}); setTimeout(() => { const el = document.getElementById('tpl'); if (el) { el.focus(); setOpen(true); } }, 0); };
   const cancel = useCallback(() => { const leave = () => go(editing ? 'reminders' : 'dashboard'); if (dirty && !done) ctx.confirm({ title: 'Discard this reminder?', body: 'You’ve started filling it in. If you leave now, these changes won’t be saved.', ok: 'Discard', onOk: leave }); else leave(); }, [dirty, done]);
   useEffect(() => { const h = () => cancel(); addEventListener('rr-cancel', h); return () => removeEventListener('rr-cancel', h); }, [cancel]);
   const amountNum = parseFloat(String(f.amount).replace(',', '.'));
@@ -1081,7 +1086,7 @@ function CreateForm({ ctx, editId }) {
     if (!f.date) er.date = 'Add the next charge or expiry date — we remind you before it.';
     if (amountBad) er.amount = 'Use numbers only, like 9.99.';
     const linkOk = normUrl(f.link); if (linkOk === null) er.link = 'This doesn’t look like a web address. Try netflix.com/cancelplan or paste the full link.';
-    setErrors(er); if (Object.keys(er).length) { document.getElementById(er.name ? 'f-name' : er.amount ? 'f-amount' : er.date ? 'f-date' : 'f-link').focus(); return; }
+    setErrors(er); if (er.link) setMoreOpen(true); if (Object.keys(er).length) { document.getElementById(er.name ? 'f-name' : er.amount ? 'f-amount' : er.date ? 'f-date' : 'f-link').focus(); return; }
     setSaving(true);
     setTimeout(() => {
       const rec = { ...f, link: normUrl(f.link) || '', id: editing ? editing.id : uid(), name: f.name.trim(), amount: f.category === 'document' ? 0 : (isNaN(amountNum) ? 0 : amountNum), cycle: f.category === 'document' ? 'one-time' : f.cycle,
@@ -1119,10 +1124,13 @@ function CreateForm({ ctx, editId }) {
   const pickPlan = (p) => { setDirty(true); setErrors((e) => ({ ...e, amount: undefined })); setF((x) => ({ ...x, amount: String(planPrice(p, x.currency)), cycle: p[2] || tplData.cycle })); };
   // Changing the currency of a typical price converts it; a price the person typed stays as typed.
   const setCur = (c) => { setDirty(true); setF((x) => ({ ...x, currency: c, amount: planIdx >= 0 ? String(planPrice(plans[planIdx], c)) : priceFromTpl ? String(R.priceOf(tplData, c)) : x.amount })); };
-  return html`<div class="col gap4"><span class="small c3">My reminders › ${editing ? 'Edit' : 'New'}</span><div class="page-head"><h1 class="h1">${editing ? `Edit ${editing.name}` : 'Add a reminder'}</h1><${Btn} v="ghost" sm icon="x" class="ph-add" onClick=${cancel}>Cancel<//></div><p class="body-l c2" style=${{ margin: 0 }}>Pick a service to prefill, or enter it yourself. Takes about 30 seconds.</p></div>
-  <form class="form-layout" onSubmit=${submit} noValidate>
-    <div class="card col gap24" style=${{ padding: 32, borderRadius: 16 }}>
-      ${!editing && html`<div class="col gap12"><h2 class="h3">Quick start</h2>
+  const picking = !editing && !tpl && !manualOn;
+  const linkFromTpl = !!(tplData && tplData.url && f.link === tplData.url);
+  const moreSum = [f.link && (linkFromTpl ? 'Cancel link added' : 'Cancel link'), f.note && 'Note'].filter(Boolean);
+  return html`<div class="col gap4"><span class="small c3">My reminders › ${editing ? 'Edit' : 'New'}</span><div class="page-head"><h1 class="h1">${editing ? `Edit ${editing.name}` : 'Add a reminder'}</h1><${Btn} v="ghost" sm icon="x" class="ph-add" onClick=${cancel}>Cancel<//></div><p class="body-l c2" style=${{ margin: 0 }}>${picking ? 'Pick a service to prefill, or enter it yourself. Takes about 30 seconds.' : editing ? 'Change what you need. The reminder updates when you save.' : 'Check the details and choose when to be reminded.'}</p></div>
+  <form class=${'form-layout' + (picking ? ' picking' : '')} onSubmit=${submit} noValidate>
+    <div class="card col gap24 form-card">
+      ${picking ? html`<div class="col gap16"><h2 class="h3">What do you pay for?</h2>
         <div style=${{ position: 'relative' }}><label for="tpl" class="sr-only">Search service templates</label>
           <div class="input-wrap"><${Clear} single show=${!!q} label="Clear search" target="tpl" onClear=${() => { setQ(''); setOpen(true); }}><input id="tpl" class="input" style=${{ paddingLeft: 44 }} role="combobox" aria-expanded=${open} aria-controls="tpl-list" aria-autocomplete="list" autocomplete="off" placeholder="Search services, e.g. Netflix, Spotify, iCloud" value=${q}
             onInput=${(e) => { setQ(e.target.value); setOpen(true); setHi(0); }} onFocus=${() => setOpen(true)} onClick=${() => setOpen(true)} onBlur=${() => setTimeout(() => setOpen(false), 150)}
@@ -1132,18 +1140,24 @@ function CreateForm({ ctx, editId }) {
             <div class="option" role="option" aria-selected=${hi === results.length} onMouseDown=${(e) => { e.preventDefault(); manual(); }}><span class="logo sm" style=${{ background: 'var(--subtle)' }}><${Icon} n="pencil" c="xs" /></span><b>${q.trim() ? `Enter “${q.trim()}” manually` : 'Enter manually'}</b></div></div>`}
         </div>
         <div class="row wrap">${R.TEMPLATES.slice(0, 6).map((t) => html`<button type="button" class="chip" aria-pressed=${tpl === t.name} onClick=${() => applyTpl(t)}>${tpl === t.name && html`<${Icon} n="check" c="s" />`}${t.name}</button>`)}<button type="button" class="chip dashed" onClick=${manual}><${Icon} n="pencil" c="xs" />Enter manually</button></div>
-        <hr style=${{ border: 0, borderTop: '1px solid var(--muted)', margin: 0 }} /></div>`}
-      <div class="grid2">
+        </div>` : html`
+      <div class="col gap16"><div class="row fsec-top"><h2 class="fsec-h">${isDoc ? 'What expires' : 'What you pay for'}</h2>${!editing && html`<button type="button" class="link small" onClick=${changeSvc}><${Icon} n="chevron-left" c="xs" />Choose another service</button>`}</div>
+      <div class="svc-head"><${Logo} r=${{ ...f, name: f.name || '?' }} size="lg" /><div class="grid2 grow">
         <div class="field"><label for="f-name">Name <span aria-hidden="true">*</span></label><${Clear} show=${!!f.name} label="Clear name" target="f-name" onClear=${() => set('name', '')}><${GrowText} oneLine id="f-name" className=${errors.name ? 'err' : ''} maxlength="80" value=${f.name} required aria-invalid=${!!errors.name} aria-describedby=${errors.name ? 'e-name' : undefined} onInput=${(e) => set('name', e.target.value)} /><//>${errors.name && html`<span class="msg err" id="e-name"><${Icon} n="info" c="xs" />${errors.name}</span>`}${!errors.name && dupName && html`<span class="msg warn"><${Icon} n="info" c="xs" />You already have ${dupName}. Add it again only for a separate account or plan.</span>`}</div>
         <div class="field"><label for="f-cat">Category</label><select id="f-cat" class="input" value=${f.category} onChange=${(e) => set('category', e.target.value)}>${R.CATEGORIES.map((c) => html`<option value=${c.id}>${c.one}</option>`)}</select></div>
-      </div>
-      ${!isDoc && html`<div class="field"><label for="f-amount">Amount (optional)</label><div class="amount-row"><select class="input cur-select" aria-label="Currency" value=${f.currency} onChange=${(e) => setCur(e.target.value)}>${CURRENCIES.map(([c, sym]) => html`<option value=${c} key=${c}>${sym} ${c}</option>`)}</select><div class="input-wrap grow"><span style=${{ position: 'absolute', left: 16, top: 13 }} class="c2 body-l" aria-hidden="true">${curSym(f.currency)}</span><input id="f-amount" inputmode="decimal" class=${'input' + (errors.amount || amountBad ? ' err' : '')} style=${{ paddingLeft: 32 }} placeholder="0.00" value=${f.amount} aria-invalid=${!!(errors.amount || amountBad)} aria-describedby="e-amount" onInput=${(e) => set('amount', e.target.value)} /></div></div>
-        ${plans && html`<div class="row wrap plan-chips" role="radiogroup" aria-label=${`${tplData.name} plan`}>${plans.map((p, i) => html`<button type="button" key=${p[0]} class="chip sm" role="radio" aria-checked=${planIdx === i} onClick=${() => pickPlan(p)}>${planIdx === i && html`<${Icon} n="check" c="xs" />`}${p[0]}${' · '}${money(planPrice(p, f.currency), f.currency)}</button>`)}</div>`}
-        ${errors.amount || amountBad ? html`<span class="msg err" id="e-amount"><${Icon} n="info" c="xs" />Use numbers only, like 9.99.</span>` : planIdx >= 0 ? html`<span class="msg hint" id="e-amount">Typical ${`${tplData.name} ${plans[planIdx][0]}`} price. Change it if yours differs.</span>` : priceFromTpl ? html`<span class="msg hint" id="e-amount">Typical ${tplData.name} price. Change it if yours differs.</span>` : plans && f.amount ? html`<span class="msg hint" id="e-amount">Your own price. It’s saved as you typed it.</span>` : null}</div>
-      <div class="field"><span class="flabel" id="cy-l">Billing cycle</span><div class="seg cycle-seg" role="radiogroup" aria-labelledby="cy-l">${R.CYCLES.map((c) => html`<button type="button" role="radio" aria-checked=${f.cycle === c.id} onClick=${() => set('cycle', c.id)}>${c.label}</button>`)}</div>
-        <select class="input cycle-select" aria-labelledby="cy-l" value=${f.cycle} onChange=${(e) => set('cycle', e.target.value)}>${R.CYCLES.map((c) => html`<option value=${c.id}>${c.label}</option>`)}</select></div>`}
+      </div></div></div>
+      <section class="fsec" aria-labelledby="s-when"><h2 class="fsec-h" id="s-when">${isDoc ? 'When it expires' : 'When you pay'}</h2>
       <div class="field"><label for="f-date">${isDoc ? 'Expiry date' : 'Next charge date'} <span aria-hidden="true">*</span></label><${DateField} id="f-date" className=${errors.date ? 'err' : past ? 'warn' : ''} value=${f.date} invalid=${!!errors.date} describedBy="e-date" onChange=${(v) => set('date', v)} />
         ${errors.date ? html`<span class="msg err" id="e-date"><${Icon} n="info" c="xs" />${errors.date}</span>` : past ? html`<span class="msg warn" id="e-date"><${Icon} n="alert" c="xs" />This date is in the past. You can still save — just check it’s right.</span>` : null}</div>
+      ${!isDoc && html`<div class="field"><span class="flabel" id="cy-l">Billing cycle</span><div class="seg cycle-seg" role="radiogroup" aria-labelledby="cy-l">${R.CYCLES.map((c) => html`<button type="button" role="radio" aria-checked=${f.cycle === c.id} onClick=${() => set('cycle', c.id)}>${c.label}</button>`)}</div>
+        <select class="input cycle-select" aria-labelledby="cy-l" value=${f.cycle} onChange=${(e) => set('cycle', e.target.value)}>${R.CYCLES.map((c) => html`<option value=${c.id}>${c.label}</option>`)}</select></div>
+`}</section>
+      ${!isDoc && html`<section class="fsec" aria-labelledby="s-price"><h2 class="fsec-h" id="s-price">Price</h2>
+      <div class="field"><label for="f-amount">Amount (optional)</label><div class="amount-row"><select class="input cur-select" aria-label="Currency" value=${f.currency} onChange=${(e) => setCur(e.target.value)}>${CURRENCIES.map(([c, sym]) => html`<option value=${c} key=${c}>${sym} ${c}</option>`)}</select><div class="input-wrap grow"><span style=${{ position: 'absolute', left: 16, top: 13 }} class="c2 body-l" aria-hidden="true">${curSym(f.currency)}</span><input id="f-amount" inputmode="decimal" class=${'input' + (errors.amount || amountBad ? ' err' : '')} style=${{ paddingLeft: 32 }} placeholder="0.00" value=${f.amount} aria-invalid=${!!(errors.amount || amountBad)} aria-describedby="e-amount" onInput=${(e) => set('amount', e.target.value)} /></div></div>
+        ${plans && html`<div class="row wrap plan-chips" role="radiogroup" aria-label=${`${tplData.name} plan`}>${plans.map((p, i) => html`<button type="button" key=${p[0]} class="chip sm" role="radio" aria-checked=${planIdx === i} onClick=${() => pickPlan(p)}>${planIdx === i && html`<${Icon} n="check" c="xs" />`}${p[0]}${' · '}${money(planPrice(p, f.currency), f.currency)}</button>`)}</div>`}
+        ${errors.amount || amountBad ? html`<span class="msg err" id="e-amount"><${Icon} n="info" c="xs" />Use numbers only, like 9.99.</span>` : planIdx >= 0 ? html`<span class="msg hint" id="e-amount">Typical ${`${tplData.name} ${plans[planIdx][0]}`} price. Change it if yours differs.</span>` : priceFromTpl ? html`<span class="msg hint" id="e-amount">Typical ${tplData.name} price. Change it if yours differs.</span>` : plans && f.amount ? html`<span class="msg hint" id="e-amount">Your own price. It’s saved as you typed it.</span>` : null}</div>
+      </section>`}
+      <section class="fsec" aria-labelledby="s-rem"><h2 class="fsec-h" id="s-rem">Reminder</h2>
       <div class="field"><span class="flabel" id="rm-l">Remind me (days before)</span><div class="row wrap" role="radiogroup" aria-labelledby="rm-l">${((leadDays(f.date) !== null && leadDays(f.date) < 1) ? [0, ...REMIND_OPTS] : REMIND_OPTS).map((d) => { const lead = leadDays(f.date); const off = d > 0 && lead !== null && lead < d; return html`<button type="button" class="chip" role="radio" aria-checked=${f.remind === d} disabled=${off} title=${off ? `Your charge is ${lead < 1 ? 'today or past' : 'in ' + lead + (lead === 1 ? ' day' : ' days')} — too late for ${d} days before` : undefined} onClick=${() => { if (d === 0) return; setPref(d); set('remind', d); }}>${f.remind === d && html`<${Icon} n="check" c="s" />`}${d === 0 ? 'On the day' : `${d} ${d === 1 ? 'day' : 'days'}`}</button>`; })}</div>
         ${(() => { const lead = leadDays(f.date);
           if (lead !== null && lead < 1) return html`<span class="msg hint"><${Icon} n="info" c="xs" />${lead === 0 ? 'It renews today' : 'This date has passed'}, so we’ll remind you today.</span>`;
@@ -1153,17 +1167,20 @@ function CreateForm({ ctx, editId }) {
         ${f.channel === 'browser' && !ctx.state.notif && html`<div class="msg-box notif-inline">${ctx.state.notifBlocked
           ? html`<span class="msg warn"><${Icon} n="bell-off" c="xs" />Notifications are blocked for this site. Allow them in your browser’s site settings, or choose Email.</span>`
           : html`<span class="msg hint"><${Icon} n="bell" c="xs" />Browser reminders need notifications on this device. <button type="button" class="link" onClick=${ctx.enableNotifications}>Allow notifications</button></span>`}</div>`}</div>
+      </section>
+      <details class="fsec more" open=${moreOpen} onToggle=${(e) => setMoreOpen(e.currentTarget.open)}><summary><span class="col grow" style=${{ gap: 2 }}><span class="fsec-h">More details</span><span class="small c3">${moreSum.length ? moreSum.join(' · ') : 'Cancel link and a note, optional'}</span></span><span class="more-chev" aria-hidden="true"><${Icon} n="chevron-down" c="s" /></span></summary><div class="col gap20 more-body">
       <div class="field"><label for="f-link">Link to cancel or manage (optional)</label><${Clear} show=${!!f.link} label="Clear link" target="f-link" onClear=${() => set('link', '')}><${GrowText} oneLine id="f-link" className=${errors.link ? 'err' : ''} inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. netflix.com/cancelplan" value=${f.link || ''} aria-invalid=${!!errors.link} aria-describedby="e-link" onInput=${(e) => set('link', e.target.value)} /><//>
         ${errors.link ? html`<span class="msg err" id="e-link"><${Icon} n="info" c="xs" />${errors.link}</span>` : f.link && normUrl(f.link) && !(tplData && tplData.url && f.link === tplData.url) ? html`<span class="msg hint" id="e-link"><${Icon} n="info" c="xs" />Adds a “Cancel on ${hostOf(normUrl(f.link))}” shortcut. We never cancel for you.</span>` : null}</div>
       <div class="field"><label for="f-note">Note (optional)</label><${Clear} show=${!!f.note} label="Clear note" target="f-note" onClear=${() => set('note', '')}><${GrowText} id="f-note" maxlength=${NOTE_MAX} placeholder="e.g. Family plan, shared with Sam" value=${f.note} aria-describedby=${garbled(f.note) ? 'e-note' : f.note.length > NOTE_MAX - 100 ? 'n-count' : undefined} onInput=${(e) => set('note', e.target.value)} /><//>
         ${f.note.length > NOTE_MAX - 100 && html`<span class="small c3" id="n-count" aria-live="polite" style=${{ alignSelf: 'flex-end' }}>${f.note.length} / ${NOTE_MAX}</span>`}
         ${garbled(f.note) && html`<span class="msg warn" id="e-note"><${Icon} n="alert" c="xs" />Some letters came through as “?”. The app you copied from lost them — copy the text again from the original, or type it here.</span>`}</div>
-      <div class="row form-actions" style=${{ justifyContent: 'flex-end' }}><${Btn} v="ghost" onClick=${cancel}>Cancel<//><button type="submit" class="btn primary" disabled=${saving} aria-busy=${saving}>${saving ? html`<span class="spinner"></span>Saving…` : html`<${Icon} n="check" />${editing ? 'Save changes' : 'Save reminder'}`}</button></div>
+      </div></details>`}
+      ${!picking && html`<div class="row form-actions" style=${{ justifyContent: 'flex-end' }}><${Btn} v="ghost" onClick=${cancel}>Cancel<//><button type="submit" class="btn primary" disabled=${saving} aria-busy=${saving}>${saving ? html`<span class="spinner"></span>Saving…` : html`<${Icon} n="check" />${editing ? 'Save changes' : 'Save reminder'}`}</button></div>`}
     </div>
-    <div class="form-bar">
+    ${!picking && html`<div class="form-bar">
       <span class="small c2 form-bar-sum" aria-live="polite">${f.name && f.date ? html`<${Icon} n="bell" c="xs" />We’ll remind you on <b>${fmt(R.daysUntil(remindDate) < 0 ? R.iso(R.today()) : remindDate)}</b> · ${f.channel === 'email' ? 'by email' : 'in this browser'}` : 'Add a name and a date to save.'}</span>
       <div class="row"><${Btn} v="secondary" onClick=${cancel}>Cancel<//><button type="submit" class="btn primary grow" disabled=${saving} aria-busy=${saving}>${saving ? html`<span class="spinner"></span>Saving…` : html`<${Icon} n="check" />${editing ? 'Save changes' : 'Save reminder'}`}</button></div>
-    </div>
+    </div>`}
     <aside class="preview" aria-label="Preview">
       <div class="card pad24 col gap16" style=${{ border: '2px solid var(--brand-subtle)', borderRadius: 16 }} aria-live="polite">
         <span class="row small cb"><${Icon} n="eye" c="s" />Preview · updates as you type</span>

@@ -33,6 +33,13 @@ def pick_date(page: Page, field_id, day_iso):
     cell.first.click()
 
 
+def open_more(page: Page):
+    """The link and note sit under "More details" (closed until opened)."""
+    more = page.locator("details.more")
+    if not more.evaluate("d => d.open"):
+        more.locator("summary").click()
+
+
 def add_reminder(page: Page, name, amount="12.50", days=20, note="", currency=None):
     page.goto(page.url.split("#")[0] + "#/new")
     page.locator(".chip", has_text="Enter manually").click()
@@ -42,6 +49,7 @@ def add_reminder(page: Page, name, amount="12.50", days=20, note="", currency=No
     page.locator("#f-amount").fill(amount)
     pick_date(page, "f-date", iso(days))
     if note:
+        open_more(page)
         page.locator("#f-note").fill(note)
     page.get_by_role("button", name="Save reminder").click()
     dialog = page.get_by_role("dialog", name=re.compile("Added"))
@@ -237,6 +245,7 @@ def test_note_warns_when_pasted_text_lost_its_letters(page: Page, base_url, erro
     start_demo(page, base_url)
     page.goto(base_url + "/#/new")
     page.locator(".chip", has_text="Enter manually").click()
+    open_more(page)
     page.locator("#f-note").fill("Обов'язково перевірити ціну")
     expect(page.get_by_text(re.compile("came through as"))).to_have_count(0)
     page.locator("#f-note").fill("???'?????? ????????")
@@ -254,6 +263,7 @@ def test_note_grows_and_clear_button_empties_it(page: Page, base_url, errors):
     start_demo(page, base_url)
     page.goto(base_url + "/#/new")
     page.locator(".chip", has_text="Enter manually").click()
+    open_more(page)
     note = page.locator("#f-note")
     expect(page.get_by_role("button", name="Clear note")).to_have_count(0)
     empty_h = note.bounding_box()["height"]
@@ -335,6 +345,7 @@ def test_mac_paste_with_question_marks_uses_formatted_copy(page: Page, base_url,
     start_demo(page, base_url)
     page.goto(base_url + "/#/new")
     page.locator(".chip", has_text="Enter manually").click()
+    open_more(page)
     value = page.evaluate("""() => { const el = document.getElementById('f-note'); el.focus(); const dt = new DataTransfer();
         dt.setData('text/plain', '?? Rive ???????? Realm: ?????????');
         dt.setData('text/html', '<meta charset="utf-8"><p>Rive запускає Realm: платформу з іграми</p>');
@@ -411,6 +422,7 @@ def test_currency_defaults_to_dollars_and_can_switch(page: Page, base_url, error
     expect(find(page, "Megogo").first).to_contain_text("₴99.00")               # added in hryvnias
     expect(find(page, "Spotify Family").first).to_contain_text("$17.99")       # entered in dollars, stays in dollars
     page.goto(base_url + "/#/new")
+    page.locator(".chip", has_text="Enter manually").click()
     expect(page.get_by_label("Currency")).to_have_value("UAH")                # new reminders start in the main currency
 
 
@@ -505,3 +517,19 @@ def test_old_dollar_reminders_marked_with_hryvnia_are_fixed_once(page: Page, bas
     page.reload()
     expect(find(page, "iCloud+").first).to_contain_text("$2.99")
     expect(find(page, "iCloud+").first).not_to_contain_text("₴")
+
+
+def test_form_picks_a_service_first_then_shows_its_details(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/new")
+    expect(page.locator("#f-name")).to_have_count(0)                              # stage 1: only the service choice
+    expect(page.get_by_role("button", name="Save reminder")).to_have_count(0)
+    page.locator(".chip", has_text="Spotify").first.click()
+    expect(page.locator("#f-name")).to_have_value("Spotify")
+    for h in ["When you pay", "Price", "Reminder"]:
+        expect(page.get_by_role("heading", name=h, exact=True)).to_be_visible()
+    expect(page.locator("details.more summary")).to_contain_text("Cancel link added")   # the service's link, tucked away
+    expect(page.locator("#f-link")).not_to_be_visible()
+    page.get_by_role("button", name="Choose another service").click()
+    expect(page.locator("#tpl")).to_be_focused()
+    expect(page.locator("#f-name")).to_have_count(0)
