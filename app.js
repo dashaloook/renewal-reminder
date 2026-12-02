@@ -939,15 +939,15 @@ function DecideLater({ r, ctx, onClose }) {
         <span class="dot"></span><span class="grow"><span style=${{ display: 'block', fontWeight: 500 }}>${o.l}</span><span class="small c3">${o.d >= 1 ? fmt(o.date) + ', 9:00' : 'Not available'}${!o.ok && o.d >= 1 ? ' — after the charge' : ''}</span></span>${!o.ok && html`<${Icon} n="lock" c="s" />`}</button>`)}
       <div class="row gap12"><label for="dl-date" class="c2" style=${{ whiteSpace: 'nowrap' }}>Or pick a date</label><${DateField} id="dl-date" height=${40} min=${R.iso(R.addDays(R.today(), 1))} max=${charge} value=${custom} placeholder="Choose a date" onChange=${(v) => { setCustom(v); setWhy(v && R.daysUntil(v) > n ? `Pick a date on or before ${fmt(charge)} — after that, ${r.name} renews before you decide.` : ''); }} /></div>
       ${why && html`<span class="msg warn" role="alert"><${Icon} n="info" c="xs" />${why}</span>`}</div>
-    <div class="col gap12"><div class="row dialog-btns" style=${{ justifyContent: 'flex-end' }}><${Btn} v="ghost" onClick=${close}>Cancel<//><${Btn} icon="clock" onClick=${submit}>Save and remind me<//></div></div>
+    <div class="col gap12"><div class="row dialog-btns"><${Btn} v="ghost" onClick=${close}>Cancel<//><${Btn} icon="clock" onClick=${submit}>Save and remind me<//></div></div>
   </div>`;
 }
 function Confirm({ title, body, tip, ok, danger, onOk, onClose }) {
   const ref = useOverlay(onClose);
-  return html`<div class="scrim" style=${{ zIndex: 58 }} onClick=${onClose}></div><div class="dialog alert" style=${{ width: 480, zIndex: 61 }} role="alertdialog" aria-modal="true" aria-labelledby="cf-h" aria-describedby="cf-b" ref=${ref}>
+  return html`<div class="scrim" style=${{ zIndex: 58 }} onClick=${onClose}></div><div class="dialog alert" style=${{ width: 520, zIndex: 61 }} role="alertdialog" aria-modal="true" aria-labelledby="cf-h" aria-describedby="cf-b" ref=${ref}>
     ${danger && html`<span class="logo lg" style=${{ background: 'var(--danger-subtle)', color: 'var(--danger)' }}><${Icon} n="trash" /></span>`}
     <h2 class="h2" id="cf-h">${title}</h2><p class="c2" id="cf-b" style=${{ margin: 0 }}>${body}</p>${tip && html`<div class="row small c2" style=${{ padding: '8px 12px', background: 'var(--subtle)', borderRadius: 8 }}><${Icon} n="info" c="s" />${tip}</div>`}
-    <div class="row dialog-btns" style=${{ justifyContent: 'flex-end' }}><${Btn} v="secondary" data-autofocus onClick=${onClose}>${danger ? 'Keep reminder' : 'Cancel'}<//><${Btn} v=${danger ? 'danger' : 'primary'} icon=${danger ? 'trash' : undefined} onClick=${() => { onOk(); onClose(); }}>${ok}<//></div></div>`;
+    <div class="row dialog-btns"><${Btn} v="secondary" data-autofocus onClick=${onClose}>${danger ? 'Keep reminder' : 'Cancel'}<//><${Btn} v=${danger ? 'danger' : 'primary'} icon=${danger ? 'trash' : undefined} onClick=${() => { onOk(); onClose(); }}>${ok}<//></div></div>`;
 }
 
 // ---------- Delete account ----------
@@ -968,22 +968,18 @@ function DeleteAccount({ ctx, count, onDelete, onClose }) {
     }
   };
   return html`<div class="scrim" style=${{ zIndex: 58 }} onClick=${close}></div>
-  <div class="dialog alert" style=${{ width: 500, zIndex: 61 }} role="alertdialog" aria-modal="true" aria-labelledby="da-h" aria-describedby="da-b" ref=${ref}>
+  <div class="dialog alert" style=${{ width: 520, zIndex: 61 }} role="alertdialog" aria-modal="true" aria-labelledby="da-h" aria-describedby="da-b" ref=${ref}>
     <span class="logo lg" style=${{ background: 'var(--danger-subtle)', color: 'var(--danger)' }}><${Icon} n="trash" /></span>
     <h2 class="h2" id="da-h">Delete your account?</h2>
     <div class="col gap12" id="da-b">
-      <p class="c2" style=${{ margin: 0 }}>This permanently deletes <b style=${{ color: 'var(--text)' }}>${R.USER.email}</b> and everything in it. You can’t undo this.</p>
-      <ul class="c2" style=${{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4 }}>
-        <li>${`${count} ${count === 1 ? 'reminder' : 'reminders'}, with their notes and history`}</li>
-        <li>Reminder emails and browser notifications stop</li>
-        <li>Your login is removed</li></ul>
-      <div class="row small c2" style=${{ padding: '8px 12px', background: 'var(--subtle)', borderRadius: 8 }}><${Icon} n="info" c="s" />Your subscriptions themselves aren’t cancelled. Cancel them on each service’s website.</div>
+      <p class="c2" style=${{ margin: 0 }}>Your account <b style=${{ color: 'var(--text)' }}>${R.USER.email}</b>${count === 0 ? ' will be deleted for good.' : count === 1 ? ' and your reminder will be deleted for good.' : ` and all ${count} reminders will be deleted for good.`} Reminder emails and notifications will stop.</p>
+      <div class="row small c2" style=${{ padding: '8px 12px', background: 'var(--subtle)', borderRadius: 8 }}><${Icon} n="info" c="s" />Your subscriptions stay active. Cancel them on each service’s website.</div>
       ${isEmail ? html`<div class="field"><label for="del-pw">Enter your password to confirm</label>
           <input id="del-pw" class=${'input' + (err && !pw ? ' err' : '')} type="password" autocomplete="current-password" value=${pw} onInput=${(e) => setPw(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter') submit(); }} /></div>`
-        : html`<p class="small c2" style=${{ margin: 0 }}>To make sure it’s you, Google will ask you to choose your account once more.</p>`}
+        : html`<p class="small c2" style=${{ margin: 0 }}>Google will ask you to confirm it’s you.</p>`}
       ${err && html`<span class="msg err" role="alert"><${Icon} n="info" c="xs" />${err}</span>`}
     </div>
-    <div class="row dialog-btns" style=${{ justifyContent: 'flex-end' }}><${Btn} v="secondary" data-autofocus disabled=${busy} onClick=${close}>Keep my account<//><${Btn} v="danger" icon="trash" loading=${busy} onClick=${submit}>${busy ? 'Deleting…' : 'Delete account'}<//></div>
+    <div class="row dialog-btns"><${Btn} v="secondary" data-autofocus disabled=${busy} onClick=${close}>Keep my account<//><${Btn} v="danger" icon="trash" loading=${busy} onClick=${submit}>${busy ? 'Deleting…' : 'Delete account'}<//></div>
   </div>`;
 }
 
