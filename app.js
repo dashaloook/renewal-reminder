@@ -939,7 +939,7 @@ function DecideLater({ r, ctx, onClose }) {
         <span class="dot"></span><span class="grow"><span style=${{ display: 'block', fontWeight: 500 }}>${o.l}</span><span class="small c3">${o.d >= 1 ? fmt(o.date) + ', 9:00' : 'Not available'}${!o.ok && o.d >= 1 ? ' — after the charge' : ''}</span></span>${!o.ok && html`<${Icon} n="lock" c="s" />`}</button>`)}
       <div class="row gap12"><label for="dl-date" class="c2" style=${{ whiteSpace: 'nowrap' }}>Or pick a date</label><${DateField} id="dl-date" height=${40} min=${R.iso(R.addDays(R.today(), 1))} max=${charge} value=${custom} placeholder="Choose a date" onChange=${(v) => { setCustom(v); setWhy(v && R.daysUntil(v) > n ? `Pick a date on or before ${fmt(charge)} — after that, ${r.name} renews before you decide.` : ''); }} /></div>
       ${why && html`<span class="msg warn" role="alert"><${Icon} n="info" c="xs" />${why}</span>`}</div>
-    <div class="col gap12"><div class="row" style=${{ justifyContent: 'flex-end' }}><${Btn} v="ghost" onClick=${close}>Cancel<//><${Btn} icon="clock" onClick=${submit}>Save and remind me<//></div></div>
+    <div class="col gap12"><div class="row dialog-btns" style=${{ justifyContent: 'flex-end' }}><${Btn} v="ghost" onClick=${close}>Cancel<//><${Btn} icon="clock" onClick=${submit}>Save and remind me<//></div></div>
   </div>`;
 }
 function Confirm({ title, body, tip, ok, danger, onOk, onClose }) {
@@ -947,7 +947,7 @@ function Confirm({ title, body, tip, ok, danger, onOk, onClose }) {
   return html`<div class="scrim" style=${{ zIndex: 58 }} onClick=${onClose}></div><div class="dialog alert" style=${{ width: 480, zIndex: 61 }} role="alertdialog" aria-modal="true" aria-labelledby="cf-h" aria-describedby="cf-b" ref=${ref}>
     ${danger && html`<span class="logo lg" style=${{ background: 'var(--danger-subtle)', color: 'var(--danger)' }}><${Icon} n="trash" /></span>`}
     <h2 class="h2" id="cf-h">${title}</h2><p class="c2" id="cf-b" style=${{ margin: 0 }}>${body}</p>${tip && html`<div class="row small c2" style=${{ padding: '8px 12px', background: 'var(--subtle)', borderRadius: 8 }}><${Icon} n="info" c="s" />${tip}</div>`}
-    <div class="row" style=${{ justifyContent: 'flex-end' }}><${Btn} v="secondary" data-autofocus onClick=${onClose}>${danger ? 'Keep reminder' : 'Cancel'}<//><${Btn} v=${danger ? 'danger' : 'primary'} icon=${danger ? 'trash' : undefined} onClick=${() => { onOk(); onClose(); }}>${ok}<//></div></div>`;
+    <div class="row dialog-btns" style=${{ justifyContent: 'flex-end' }}><${Btn} v="secondary" data-autofocus onClick=${onClose}>${danger ? 'Keep reminder' : 'Cancel'}<//><${Btn} v=${danger ? 'danger' : 'primary'} icon=${danger ? 'trash' : undefined} onClick=${() => { onOk(); onClose(); }}>${ok}<//></div></div>`;
 }
 
 // ---------- Delete account ----------
@@ -974,7 +974,7 @@ function DeleteAccount({ ctx, count, onDelete, onClose }) {
     <div class="col gap12" id="da-b">
       <p class="c2" style=${{ margin: 0 }}>This permanently deletes <b style=${{ color: 'var(--text)' }}>${R.USER.email}</b> and everything in it. You can’t undo this.</p>
       <ul class="c2" style=${{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4 }}>
-        <li>${count} ${count === 1 ? 'reminder' : 'reminders'}, with their notes and history</li>
+        <li>${`${count} ${count === 1 ? 'reminder' : 'reminders'}, with their notes and history`}</li>
         <li>Reminder emails and browser notifications stop</li>
         <li>Your login is removed</li></ul>
       <div class="row small c2" style=${{ padding: '8px 12px', background: 'var(--subtle)', borderRadius: 8 }}><${Icon} n="info" c="s" />Your subscriptions themselves aren’t cancelled. Cancel them on each service’s website.</div>
@@ -983,7 +983,7 @@ function DeleteAccount({ ctx, count, onDelete, onClose }) {
         : html`<p class="small c2" style=${{ margin: 0 }}>To make sure it’s you, Google will ask you to choose your account once more.</p>`}
       ${err && html`<span class="msg err" role="alert"><${Icon} n="info" c="xs" />${err}</span>`}
     </div>
-    <div class="row" style=${{ justifyContent: 'flex-end' }}><${Btn} v="secondary" data-autofocus disabled=${busy} onClick=${close}>Keep my account<//><${Btn} v="danger" icon="trash" loading=${busy} onClick=${submit}>${busy ? 'Deleting…' : 'Delete account'}<//></div>
+    <div class="row dialog-btns" style=${{ justifyContent: 'flex-end' }}><${Btn} v="secondary" data-autofocus disabled=${busy} onClick=${close}>Keep my account<//><${Btn} v="danger" icon="trash" loading=${busy} onClick=${submit}>${busy ? 'Deleting…' : 'Delete account'}<//></div>
   </div>`;
 }
 
@@ -1126,7 +1126,7 @@ function CreateForm({ ctx, editId }) {
       </div>
       ${!isDoc && html`<div class="field"><label for="f-amount">Amount (optional)</label><div class="amount-row"><select class="input cur-select" aria-label="Currency" value=${f.currency} onChange=${(e) => setCur(e.target.value)}>${CURRENCIES.map(([c, sym]) => html`<option value=${c} key=${c}>${sym} ${c}</option>`)}</select><div class="input-wrap grow"><span style=${{ position: 'absolute', left: 16, top: 13 }} class="c2 body-l" aria-hidden="true">${curSym(f.currency)}</span><input id="f-amount" inputmode="decimal" class=${'input' + (errors.amount || amountBad ? ' err' : '')} style=${{ paddingLeft: 32 }} placeholder="0.00" value=${f.amount} aria-invalid=${!!(errors.amount || amountBad)} aria-describedby="e-amount" onInput=${(e) => set('amount', e.target.value)} /></div></div>
         ${errors.amount || amountBad ? html`<span class="msg err" id="e-amount"><${Icon} n="info" c="xs" />Use numbers only, like 9.99.</span>` : priceFromTpl ? html`<span class="msg hint" id="e-amount">Typical ${tpl} price. Change it if yours differs.</span>` : null}</div>
-      <div class="field"><span class="flabel" id="cy-l">Billing cycle</span><div class="seg" role="radiogroup" aria-labelledby="cy-l">${R.CYCLES.map((c) => html`<button type="button" role="radio" aria-checked=${f.cycle === c.id} onClick=${() => set('cycle', c.id)}>${c.label}</button>`)}</div></div>`}
+      <div class="field"><span class="flabel" id="cy-l">Billing cycle</span><div class="seg cycle-seg" role="radiogroup" aria-labelledby="cy-l">${R.CYCLES.map((c) => html`<button type="button" role="radio" aria-checked=${f.cycle === c.id} onClick=${() => set('cycle', c.id)}>${c.label}</button>`)}</div></div>`}
       <div class="field"><label for="f-date">${isDoc ? 'Expiry date' : 'Next charge date'} <span aria-hidden="true">*</span></label><${DateField} id="f-date" className=${errors.date ? 'err' : past ? 'warn' : ''} value=${f.date} invalid=${!!errors.date} describedBy="e-date" onChange=${(v) => set('date', v)} />
         ${errors.date ? html`<span class="msg err" id="e-date"><${Icon} n="info" c="xs" />${errors.date}</span>` : past ? html`<span class="msg warn" id="e-date"><${Icon} n="alert" c="xs" />This date is in the past. You can still save — just check it’s right.</span>` : null}</div>
       <div class="field"><span class="flabel" id="rm-l">Remind me (days before)</span><div class="row wrap" role="radiogroup" aria-labelledby="rm-l">${((leadDays(f.date) !== null && leadDays(f.date) < 1) ? [0, ...REMIND_OPTS] : REMIND_OPTS).map((d) => { const lead = leadDays(f.date); const off = d > 0 && lead !== null && lead < d; return html`<button type="button" class="chip" role="radio" aria-checked=${f.remind === d} disabled=${off} title=${off ? `Your charge is ${lead < 1 ? 'today or past' : 'in ' + lead + (lead === 1 ? ' day' : ' days')} — too late for ${d} days before` : undefined} onClick=${() => { if (d === 0) return; setPref(d); set('remind', d); }}>${f.remind === d && html`<${Icon} n="check" c="s" />`}${d === 0 ? 'On the day' : `${d} ${d === 1 ? 'day' : 'days'}`}</button>`; })}</div>

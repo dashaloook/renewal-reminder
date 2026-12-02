@@ -225,6 +225,7 @@
     [/^reminders?$/, () => 'нагадувань'],
     [/^(\d+) due$/, (m) => pl(m[1], 'charge')],
     [/^(\d+) cancelled$/, (m) => `${m[1]} скасовано`],
+    [/^(\d+) reminders?, with their notes and history$/, (m) => `${pl(m[1], 'reminder')} разом із нотатками та історією`],
     [/^(\d+) due · (.+)$/, (m) => `${pl(m[1], 'charge')} · ${m[2]}`],
     [/^(\d+) due in (.+?) · (.+)$/, (m) => `${pl(m[1], 'charge')} у ${monthIn(m[2])} · ${m[3]}`],
     [/^(\d+) due in (.+)$/, (m) => `${pl(m[1], 'charge')} у ${monthIn(m[2])}`],
