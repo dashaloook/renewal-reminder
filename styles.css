@@ -175,7 +175,7 @@ textarea.input{height:auto;min-height:80px;padding:12px 16px;resize:vertical}
 .form-layout{display:grid;grid-template-columns:1fr 340px;gap:24px;align-items:start}
 .preview{position:sticky;top:24px;display:flex;flex-direction:column;gap:16px}
 .listbox{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--muted);border-radius:12px;box-shadow:var(--shadow-l);z-index:20;padding:6px;max-height:280px;overflow:auto}
-.option{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:8px;cursor:pointer}
+.option{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:8px}
 .option[aria-selected=true]{background:var(--brand-subtle)}
 
 /* overlays */
@@ -499,7 +499,7 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 .clear-wrap.on .input{padding-right:48px!important}
 .clear-wrap.on .input:focus,.clear-wrap.on .input.err,.clear-wrap.on .input.warn{padding-right:47px!important}
 .clear-wrap.single .clear-btn{top:50%;transform:translateY(-50%)}
-.clear-btn{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;border:0;background:var(--muted);color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.clear-btn{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;border:0;background:var(--muted);color:var(--text-2);display:inline-flex;align-items:center;justify-content:center}
 .clear-btn::before{content:'';position:absolute;inset:-8px}  /* 44px touch area */
 .clear-btn:hover{background:var(--border);color:var(--text)}
 .clear-btn:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
@@ -629,7 +629,7 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 /* ---- Dashboard charts: balanced cards, bolder bars on tracks, every bar opens the calendar ---- */
 .chart-card{min-height:100%}
 .cb-rows{display:flex;flex-direction:column;justify-content:space-evenly;gap:6px;flex:1}
-.cb-row{display:grid;grid-template-columns:104px minmax(0,1fr) auto 16px;align-items:center;gap:14px;width:calc(100% + 16px);margin:0 -8px;padding:8px;border:0;border-radius:12px;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.cb-row{display:grid;grid-template-columns:104px minmax(0,1fr) auto 16px;align-items:center;gap:14px;width:calc(100% + 16px);margin:0 -8px;padding:8px;border:0;border-radius:12px;background:none;font:inherit;color:inherit;text-align:left}
 .cb-row:hover{background:var(--brand-subtle)}
 .cb-row:focus-visible,.mb-col:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .cb-track{height:24px;border-radius:10px;background:var(--subtle);overflow:hidden;display:block}  /* same weight as the month columns */
@@ -640,7 +640,7 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 .mb{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;flex:1;align-items:stretch;margin-top:4px}
 .mb-col{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 8px;border:0;border-radius:12px;background:none;font:inherit;color:inherit;cursor:pointer;min-width:0}
 .mb-col:hover{background:var(--brand-subtle)}
-.mb-val{font-size:12px;font-weight:600;white-space:nowrap}
+.mb-val{font-size:12px;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .mb-track{flex:1;min-height:120px;max-height:170px;width:100%;max-width:40px;border-radius:10px;background:var(--subtle);display:flex;align-items:flex-end;overflow:hidden}
 .mb-fill{display:block;width:100%;border-radius:10px;background:var(--lavender)}
 .mb-fill.peak{background:var(--brand)}
@@ -691,3 +691,36 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
   .field .seg.cycle-seg{display:none}
   .field .cycle-select{display:block}
 }
+
+/* Icon next to text that can wrap: the icon sits centred on the FIRST line, not the middle of the block.
+   (1lh = one line of the text; older browsers get the 2px fallback.) */
+.ic-top{align-items:flex-start!important}
+.ic-top>.icon{margin-top:2px;margin-top:max(0px,calc((1lh - 20px) / 2))}
+.ic-top>.icon.s{margin-top:2px;margin-top:max(0px,calc((1lh - 16px) / 2))}
+.ic-top>.icon.xs{margin-top:2px;margin-top:max(0px,calc((1lh - 14px) / 2))}
+.ic-top>.cb:first-child,.ic-top>.msg-ic:first-child{display:inline-flex;align-items:center;flex:none;height:auto;min-height:1lh;margin-top:0}
+.msg>.icon{margin-top:2px}  /* field errors/hints: icon centred on the first 18px line */
+
+/* Decide later: header / scrolling body / buttons pinned at the bottom — same structure as the details screen.
+   On phones it fills the screen, like the details screen does. */
+.dialog.later{padding:0;gap:0;overflow:hidden}
+.later-head{padding:20px 24px;border-bottom:1px solid var(--muted)}
+.later-body{flex:1;min-height:0;overflow:auto;padding:24px;display:flex;flex-direction:column;gap:20px}
+.later-foot{padding:16px 24px;border-top:1px solid var(--muted)}
+.later-foot>.btn:first-child{flex:none}
+@media (max-width:480px){
+  .dialog.later{left:0;top:0;right:0;bottom:0;transform:none;width:100vw;max-width:none;max-height:none;height:100vh;height:100dvh;border-radius:0}
+  .later-head{padding:16px}
+  .later-body{padding:16px}
+  .later-foot{padding:12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px)}
+}
+/* Details: the decision (Keep / I cancelled it / Decide later) is pinned at the bottom — the main job of this screen.
+   Edit is an icon in the header; Delete is a quiet red link at the end (pattern from App Store, Public on Mobbin). */
+.drawer-foot{display:flex;flex-direction:column;gap:8px;padding:16px 24px calc(env(safe-area-inset-bottom, 0px) + 16px);border-top:1px solid var(--muted);background:var(--surface)}
+.danger-link{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;color:var(--danger)!important}
+@media (max-width:480px){.drawer-foot{padding:12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px)}}
+
+/* animated duck (duck-anim.js) — fades up over the still picture, scrolltide-style easing */
+.login-anim{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 45%;opacity:0;transform:scale(1.03);transition:opacity .9s cubic-bezier(.22,1,.36,1),transform 1.4s cubic-bezier(.22,1,.36,1)}
+.login-anim.is-on{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.login-anim{display:none}}
