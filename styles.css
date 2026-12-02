@@ -720,3 +720,48 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 .danger-link{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;color:var(--danger)!important}
 @media (max-width:480px){.drawer-foot{padding:12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px)}}
 
+
+/* ---------- Micro-motion ----------
+   One small, consistent set: 120–250ms, ease-out, only as feedback for something the person did or a
+   state that changed (Apple HIG / Material 3 motion). Nothing loops. "Reduce motion" turns all of it off
+   (the global rule near the top). */
+:root{--ease-out:cubic-bezier(.22,1,.36,1)}
+
+/* press feedback: things you tap give a little */
+.btn,.chip,.icon-btn,.seg button,.radio,.cb-row,.mb-col{transition:background-color .15s,border-color .15s,color .15s,box-shadow .18s,transform .12s var(--ease-out)}
+.btn:active:not(:disabled),.chip:active:not(:disabled),.icon-btn:active,.seg button:active{transform:scale(.97)}
+.radio:active:not([aria-disabled=true]),.cb-row:active,.mb-col:active{transform:scale(.99)}
+
+/* selection: the chosen dot / check appears instead of blinking in */
+.radio[aria-checked=true] .dot::after{animation:rr-dot .18s var(--ease-out)}
+.chip[aria-checked=true]>.icon,.chip[aria-pressed=true]>.icon{animation:rr-pop .22s var(--ease-out)}
+@keyframes rr-dot{from{transform:scale(.3)}}
+
+/* overlays: dim fades in, pop-ups rise slightly into place */
+.scrim{animation:rr-fade .18s ease-out}
+.dialog{animation:rr-dialog .2s var(--ease-out)}
+.toast{animation:rr-up .22s var(--ease-out)}
+@keyframes rr-fade{from{opacity:0}}
+@keyframes rr-dialog{from{opacity:0;transform:translate(-50%,-48%) scale(.98)}}
+@keyframes rr-up{from{opacity:0;transform:translateY(12px)}}
+@media (max-width:480px){.dialog.later{animation:rr-up .22s var(--ease-out)}}
+
+/* outcome: the success / "kept" check pops once */
+.icon.pop,.toast>.icon:first-child{animation:rr-pop .35s var(--ease-out) .05s both}
+@keyframes rr-pop{0%{transform:scale(.5);opacity:0}70%{transform:scale(1.08);opacity:1}100%{transform:none}}
+
+/* a reminder you just added slides into the list */
+.rrow.is-new{animation:rr-row .35s var(--ease-out)}
+@keyframes rr-row{from{opacity:0;transform:translateY(-6px)}}
+
+/* charts: bars grow from their baseline when the dashboard opens, one after another */
+.mb-fill{transform-origin:bottom;animation:rr-grow-y .55s var(--ease-out) both}
+.cb-fill{transform-origin:left;animation:rr-grow-x .55s var(--ease-out) both}
+.mb-col:nth-child(2) .mb-fill,.cb-row:nth-child(2) .cb-fill{animation-delay:.04s}
+.mb-col:nth-child(3) .mb-fill,.cb-row:nth-child(3) .cb-fill{animation-delay:.08s}
+.mb-col:nth-child(4) .mb-fill,.cb-row:nth-child(4) .cb-fill{animation-delay:.12s}
+.mb-col:nth-child(5) .mb-fill,.cb-row:nth-child(5) .cb-fill{animation-delay:.16s}
+.mb-col:nth-child(6) .mb-fill,.cb-row:nth-child(6) .cb-fill{animation-delay:.2s}
+@keyframes rr-grow-y{from{transform:scaleY(0)}}
+@keyframes rr-grow-x{from{transform:scaleX(0)}}
+@media (max-width:860px){.toast{animation:toast-down .2s var(--ease-out)}}  /* phones: toast sits at the top, so it drops down */
