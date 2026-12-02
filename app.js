@@ -891,6 +891,9 @@ function AddedDialog({ r, ctx }) {
   </div>`;
 }
 
+// Grey tip box in pop-ups: the icon sits on the first line of text (like the green/amber notices).
+const tipBox = (text) => html`<div class="row gap12 small c2" style=${{ padding: '10px 14px', background: 'var(--subtle)', borderRadius: 8, alignItems: 'flex-start' }}><span class="msg-ic"><${Icon} n="info" c="s" /></span><div>${text}</div></div>`;
+
 // Says exactly where the reminder will go: which email address, or this browser.
 function ChannelNote({ r, ctx, on }) {
   const when = fmt(on);
@@ -946,7 +949,7 @@ function Confirm({ title, body, tip, ok, danger, onOk, onClose }) {
   const ref = useOverlay(onClose);
   return html`<div class="scrim" style=${{ zIndex: 58 }} onClick=${onClose}></div><div class="dialog alert" style=${{ width: 520, zIndex: 61 }} role="alertdialog" aria-modal="true" aria-labelledby="cf-h" aria-describedby="cf-b" ref=${ref}>
     ${danger && html`<span class="logo lg" style=${{ background: 'var(--danger-subtle)', color: 'var(--danger)' }}><${Icon} n="trash" /></span>`}
-    <h2 class="h2" id="cf-h">${title}</h2><p class="c2" id="cf-b" style=${{ margin: 0 }}>${body}</p>${tip && html`<div class="row small c2" style=${{ padding: '8px 12px', background: 'var(--subtle)', borderRadius: 8 }}><${Icon} n="info" c="s" />${tip}</div>`}
+    <h2 class="h2" id="cf-h">${title}</h2><p class="c2" id="cf-b" style=${{ margin: 0 }}>${body}</p>${tip && tipBox(tip)}
     <div class="row dialog-btns"><${Btn} v="secondary" data-autofocus onClick=${onClose}>${danger ? 'Keep reminder' : 'Cancel'}<//><${Btn} v=${danger ? 'danger' : 'primary'} icon=${danger ? 'trash' : undefined} onClick=${() => { onOk(); onClose(); }}>${ok}<//></div></div>`;
 }
 
@@ -973,7 +976,7 @@ function DeleteAccount({ ctx, count, onDelete, onClose }) {
     <h2 class="h2" id="da-h">Delete your account?</h2>
     <div class="col gap12" id="da-b">
       <p class="c2" style=${{ margin: 0 }}>Your account <b style=${{ color: 'var(--text)' }}>${R.USER.email}</b>${count === 0 ? ' will be deleted for good.' : count === 1 ? ' and your reminder will be deleted for good.' : ` and all ${count} reminders will be deleted for good.`} Reminder emails and notifications will stop.</p>
-      <div class="row small c2" style=${{ padding: '8px 12px', background: 'var(--subtle)', borderRadius: 8 }}><${Icon} n="info" c="s" />Your subscriptions stay active. Cancel them on each service’s website.</div>
+      ${tipBox('Your subscriptions stay active. Cancel them on each service’s website.')}
       ${isEmail ? html`<div class="field"><label for="del-pw">Enter your password to confirm</label>
           <input id="del-pw" class=${'input' + (err && !pw ? ' err' : '')} type="password" autocomplete="current-password" value=${pw} onInput=${(e) => setPw(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter') submit(); }} /></div>`
         : html`<p class="small c2" style=${{ margin: 0 }}>Google will ask you to confirm it’s you.</p>`}
@@ -1122,7 +1125,8 @@ function CreateForm({ ctx, editId }) {
       </div>
       ${!isDoc && html`<div class="field"><label for="f-amount">Amount (optional)</label><div class="amount-row"><select class="input cur-select" aria-label="Currency" value=${f.currency} onChange=${(e) => setCur(e.target.value)}>${CURRENCIES.map(([c, sym]) => html`<option value=${c} key=${c}>${sym} ${c}</option>`)}</select><div class="input-wrap grow"><span style=${{ position: 'absolute', left: 16, top: 13 }} class="c2 body-l" aria-hidden="true">${curSym(f.currency)}</span><input id="f-amount" inputmode="decimal" class=${'input' + (errors.amount || amountBad ? ' err' : '')} style=${{ paddingLeft: 32 }} placeholder="0.00" value=${f.amount} aria-invalid=${!!(errors.amount || amountBad)} aria-describedby="e-amount" onInput=${(e) => set('amount', e.target.value)} /></div></div>
         ${errors.amount || amountBad ? html`<span class="msg err" id="e-amount"><${Icon} n="info" c="xs" />Use numbers only, like 9.99.</span>` : priceFromTpl ? html`<span class="msg hint" id="e-amount">Typical ${tpl} price. Change it if yours differs.</span>` : null}</div>
-      <div class="field"><span class="flabel" id="cy-l">Billing cycle</span><div class="seg cycle-seg" role="radiogroup" aria-labelledby="cy-l">${R.CYCLES.map((c) => html`<button type="button" role="radio" aria-checked=${f.cycle === c.id} onClick=${() => set('cycle', c.id)}>${c.label}</button>`)}</div></div>`}
+      <div class="field"><span class="flabel" id="cy-l">Billing cycle</span><div class="seg cycle-seg" role="radiogroup" aria-labelledby="cy-l">${R.CYCLES.map((c) => html`<button type="button" role="radio" aria-checked=${f.cycle === c.id} onClick=${() => set('cycle', c.id)}>${c.label}</button>`)}</div>
+        <select class="input cycle-select" aria-labelledby="cy-l" value=${f.cycle} onChange=${(e) => set('cycle', e.target.value)}>${R.CYCLES.map((c) => html`<option value=${c.id}>${c.label}</option>`)}</select></div>`}
       <div class="field"><label for="f-date">${isDoc ? 'Expiry date' : 'Next charge date'} <span aria-hidden="true">*</span></label><${DateField} id="f-date" className=${errors.date ? 'err' : past ? 'warn' : ''} value=${f.date} invalid=${!!errors.date} describedBy="e-date" onChange=${(v) => set('date', v)} />
         ${errors.date ? html`<span class="msg err" id="e-date"><${Icon} n="info" c="xs" />${errors.date}</span>` : past ? html`<span class="msg warn" id="e-date"><${Icon} n="alert" c="xs" />This date is in the past. You can still save — just check it’s right.</span>` : null}</div>
       <div class="field"><span class="flabel" id="rm-l">Remind me (days before)</span><div class="row wrap" role="radiogroup" aria-labelledby="rm-l">${((leadDays(f.date) !== null && leadDays(f.date) < 1) ? [0, ...REMIND_OPTS] : REMIND_OPTS).map((d) => { const lead = leadDays(f.date); const off = d > 0 && lead !== null && lead < d; return html`<button type="button" class="chip" role="radio" aria-checked=${f.remind === d} disabled=${off} title=${off ? `Your charge is ${lead < 1 ? 'today or past' : 'in ' + lead + (lead === 1 ? ' day' : ' days')} — too late for ${d} days before` : undefined} onClick=${() => { if (d === 0) return; setPref(d); set('remind', d); }}>${f.remind === d && html`<${Icon} n="check" c="s" />`}${d === 0 ? 'On the day' : `${d} ${d === 1 ? 'day' : 'days'}`}</button>`; })}</div>
