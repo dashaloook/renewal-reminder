@@ -138,6 +138,9 @@
     'Choose a date': 'Обрати дату', 'Save and remind me': 'Зберегти й нагадати',
 
     // ---- delete account ----
+    'Your account': 'Акаунт', 'will be deleted for good.': 'буде видалено назавжди.', 'and your reminder will be deleted for good.': 'і нагадування буде видалено назавжди.',
+    'Reminder emails and notifications will stop.': 'Листи й сповіщення більше не надходитимуть.', 'Your subscriptions stay active. Cancel them on each service’s website.': 'Самі підписки залишаться активними. Скасуй їх на сайті кожного сервісу.',
+    'Google will ask you to confirm it’s you.': 'Google попросить підтвердити, що це ти.',
     'Enter your password to confirm it’s you.': 'Введи пароль, щоб підтвердити, що це ти.', 'Delete your account?': 'Видалити акаунт?', 'This permanently deletes': 'Це назавжди видалить',
     'and everything in it. You can’t undo this.': 'і все, що в ньому. Повернути не вийде.', 'Reminder emails and browser notifications stop': 'Листи й сповіщення більше не надходитимуть',
     'Your login is removed': 'Вхід до акаунта буде видалено', 'Your subscriptions themselves aren’t cancelled. Cancel them on each service’s website.': 'Самі підписки не скасуються. Скасуй їх на сайті кожного сервісу.',
@@ -225,6 +228,7 @@
     [/^reminders?$/, () => 'нагадувань'],
     [/^(\d+) due$/, (m) => pl(m[1], 'charge')],
     [/^(\d+) cancelled$/, (m) => `${m[1]} скасовано`],
+    [/^and all (\d+) reminders will be deleted for good\.$/, (m) => `і всі ${pl(m[1], 'reminder')} буде видалено назавжди.`],
     [/^(\d+) reminders?, with their notes and history$/, (m) => `${pl(m[1], 'reminder')} разом із нотатками та історією`],
     [/^(\d+) due · (.+)$/, (m) => `${pl(m[1], 'charge')} · ${m[2]}`],
     [/^(\d+) due in (.+?) · (.+)$/, (m) => `${pl(m[1], 'charge')} у ${monthIn(m[2])} · ${m[3]}`],
