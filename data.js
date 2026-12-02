@@ -33,7 +33,8 @@
   const TONES = ['rose', 'sky', 'lavender', 'yellow', 'peach'];
 
   // Services people in Ukraine and elsewhere actually pay for (Disney+ and the Amazon Prime membership
-  // aren't offered in Ukraine). prices = typical list prices; only the one in `base` (USD, or UAH for Ukrainian services) is used, the rest come from today's exchange rate.
+  // aren't offered in Ukraine). prices = typical list prices; only the one in `base` (USD, or UAH for Ukrainian services) is used, the rest come from today's exchange rate —
+  // except services marked ua, whose hryvnia price is their real Ukrainian one.
   // group = how the onboarding list is organised; the first 6 are the Quick start chips.
 
   // ---------- exchange rates ----------
@@ -73,9 +74,9 @@
 
   const P = (usd, eur, uah) => ({ USD: usd, EUR: eur, UAH: uah });
   const TEMPLATES = [
-    { name: 'Netflix', group: 'Video & music', url: 'https://www.netflix.com/cancelplan', category: 'subscription', cycle: 'monthly', tone: 'rose', prices: P(17.99, 13.99, 279) },
-    { name: 'YouTube Premium', group: 'Video & music', url: 'https://www.youtube.com/paid_memberships', category: 'subscription', cycle: 'monthly', tone: 'rose', prices: P(13.99, 12.99, 99) },
-    { name: 'Spotify', group: 'Video & music', url: 'https://www.spotify.com/account/subscription/', category: 'subscription', cycle: 'monthly', tone: 'yellow', prices: P(11.99, 10.99, 169) },
+    { name: 'Netflix', ua: true, group: 'Video & music', url: 'https://www.netflix.com/cancelplan', category: 'subscription', cycle: 'monthly', tone: 'rose', prices: P(17.99, 13.99, 279) },
+    { name: 'YouTube Premium', ua: true, group: 'Video & music', url: 'https://www.youtube.com/paid_memberships', category: 'subscription', cycle: 'monthly', tone: 'rose', prices: P(13.99, 12.99, 99) },
+    { name: 'Spotify', ua: true, group: 'Video & music', url: 'https://www.spotify.com/account/subscription/', category: 'subscription', cycle: 'monthly', tone: 'yellow', prices: P(11.99, 10.99, 169) },
     { name: 'ChatGPT Plus', group: 'AI', url: 'https://help.openai.com/en/articles/7232927', category: 'subscription', cycle: 'monthly', tone: 'sky', prices: P(20, 23, 849) },
     { name: 'Telegram Premium', group: 'Social', url: 'https://telegram.org/faq_premium', category: 'subscription', cycle: 'monthly', tone: 'sky', prices: P(4.99, 4.99, 209) },
     { name: 'iCloud+', group: 'Cloud & tools', url: 'https://support.apple.com/HT207594', category: 'subscription', cycle: 'monthly', tone: 'sky', prices: P(2.99, 2.99, 109) },
@@ -96,7 +97,8 @@
   ];
   // Price of a template in the account's currency (US dollars by default).
   // Each service has one real list price in its own currency (base: USD, or UAH for Ukrainian services); other currencies are converted at today's rate.
-  const priceOf = (t, cur) => { if (!t || !t.prices) return (t && t.amount) || 0; const b = t.base || 'USD'; return convert(t.prices[b], b, cur || 'USD'); };
+  // ua: true = the service has its own Ukrainian price (YouTube Premium is ₴99 there, not $13.99 converted), so hryvnias use it.
+  const priceOf = (t, cur) => { if (!t || !t.prices) return (t && t.amount) || 0; if (cur === 'UAH' && t.ua && t.prices.UAH) return t.prices.UAH; const b = t.base || 'USD'; return convert(t.prices[b], b, cur || 'USD'); };
 
   // offset = days from today to next charge / expiry
   const RAW = [

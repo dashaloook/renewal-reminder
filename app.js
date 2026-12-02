@@ -94,6 +94,34 @@ const P = {
   'circle-check': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
   range: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M17 14h-6"/><path d="M13 18H7"/>',
 };
+// Every group of choices (role="radiogroup": chips, tabs, plans…) works like real radio buttons (WAI-ARIA):
+// Tab stops once per group, on the chosen option; arrow keys move and choose; Home/End jump to the ends.
+(function rovingRadios() {
+  const radios = (g) => [...g.querySelectorAll('[role="radio"]')].filter((r) => r.closest('[role="radiogroup"]') === g);
+  const usable = (r) => !r.disabled && r.getAttribute('aria-disabled') !== 'true';
+  const sync = () => document.querySelectorAll('[role="radiogroup"]').forEach((g) => {
+    const rs = radios(g); if (!rs.length) return;
+    const on = rs.find((r) => r.getAttribute('aria-checked') === 'true' && usable(r)) || rs.find(usable);
+    rs.forEach((r) => { const t = r === on ? '0' : '-1'; if (r.getAttribute('tabindex') !== t) r.setAttribute('tabindex', t); });
+  });
+  const start = () => {
+    sync();
+    new MutationObserver(sync).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-checked', 'disabled'] });
+    document.addEventListener('keydown', (e) => {
+      const r = e.target.closest && e.target.closest('[role="radio"]'); if (!r || e.altKey || e.ctrlKey || e.metaKey) return;
+      const g = r.closest('[role="radiogroup"]'); if (!g) return;
+      const rs = radios(g).filter(usable); const i = rs.indexOf(r); if (i < 0) return;
+      const k = e.key; let j = null;
+      if (k === 'ArrowRight' || k === 'ArrowDown') j = (i + 1) % rs.length;
+      else if (k === 'ArrowLeft' || k === 'ArrowUp') j = (i - 1 + rs.length) % rs.length;
+      else if (k === 'Home') j = 0; else if (k === 'End') j = rs.length - 1;
+      if (j === null) return;
+      e.preventDefault(); rs[j].focus(); if (rs[j].getAttribute('aria-checked') !== 'true') rs[j].click();
+    });
+  };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+
 const Icon = ({ n, c = '', label, style }) => html`<svg class=${'icon ' + c} style=${style} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden=${label ? undefined : 'true'} role=${label ? 'img' : undefined} aria-label=${label} dangerouslySetInnerHTML=${{ __html: P[n] || '' }}></svg>`;
 
 // Real accounts (Firebase): signed in with Google or with email + password.
@@ -579,7 +607,7 @@ ONB.forEach((o) => { const t = R.TEMPLATES.find((x) => x.name === (o.tpl || o.na
 const ONB_GROUPS = ['Video & music', 'AI', 'Social', 'Cloud & tools'];
 const onbTone = (s) => (R.TEMPLATES.find((t) => t.name === (s.tpl || s.name)) || {}).tone || 'lavender';
 const ONB_DEFAULT = [ONB[0].name]; // only the first service is preselected
-const onbPlan = (s, i) => { const [label, prices, cycle] = s.plans[i]; const b = s.base || 'USD'; return { label, amount: R.convert(prices[b], b, CUR), cycle: cycle || 'monthly' }; };
+const onbPlan = (s, i) => { const [label, prices, cycle] = s.plans[i]; const t = R.TEMPLATES.find((x) => x.name === (s.tpl || s.name)) || {}; return { label, amount: R.priceOf({ base: s.base, ua: t.ua, prices }, CUR), cycle: cycle || 'monthly' }; };
 const perMonth = (p) => (p.cycle === 'yearly' ? p.amount / 12 : p.amount);
 
 function Onboarding({ ctx }) {
@@ -742,7 +770,7 @@ function Login({ ctx, mode = 'login' }) {
       </form>
     </div>
     <aside class="login-side" aria-hidden="true">
-      <img class="login-art" src="login-duck.jpg?v=202612021127" width="960" height="1440" alt="" />
+      <picture><source media="(max-width: 1100px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" /><source type="image/webp" srcset="login-duck.webp?v=202612022200" /><img class="login-art" src="login-duck.jpg?v=202612021127" width="960" height="1440" alt="" fetchpriority="high" /></picture>
     </aside>
   </main>`;
 }
@@ -1119,7 +1147,7 @@ function CreateForm({ ctx, editId }) {
   // Plans (Individual, Family…) with typical prices. Picking one fills the amount; the amount stays editable,
   // and a price that matches no plan simply leaves none selected.
   const plans = tplData && tplData.plans ? tplData.plans : null;
-  const planPrice = (p, cur) => R.priceOf({ base: tplData.base, prices: p[1] }, cur);
+  const planPrice = (p, cur) => R.priceOf({ base: tplData.base, ua: tplData.ua, prices: p[1] }, cur);
   const planIdx = plans ? plans.findIndex((p) => String(planPrice(p, f.currency)) === String(f.amount)) : -1;
   const pickPlan = (p) => { setDirty(true); setErrors((e) => ({ ...e, amount: undefined })); setF((x) => ({ ...x, amount: String(planPrice(p, x.currency)), cycle: p[2] || tplData.cycle })); };
   // Changing the currency of a typical price converts it; a price the person typed stays as typed.
