@@ -39,6 +39,35 @@ _hits = {}
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")  # reminder ids are short tokens; nothing else goes into the link
 CYCLES = {"weekly": "week", "monthly": "month", "quarterly": "quarter", "yearly": "year", "one-time": ""}
+# A custom interval from the app: "every:N:unit", e.g. every:4:week.
+CUSTOM_RE = re.compile(r"^every:([1-9]\d?):(day|week|month)$")
+UK_UNITS = {"day": ("день", "дні", "днів"), "week": ("тиждень", "тижні", "тижнів"), "month": ("місяць", "місяці", "місяців")}
+UK_SHORT = {"day": "дн.", "week": "тиж.", "month": "міс."}
+
+
+def custom_span(cycle):
+    m = CUSTOM_RE.match(cycle or "")
+    return (int(m.group(1)), m.group(2)) if m else None
+
+
+def per_label(cycle, lang="en"):
+    """What goes after the price: "month" / "міс.", or "4 weeks" / "4 тиж." for a custom interval."""
+    span = custom_span(cycle)
+    if span:
+        n, unit = span
+        return f"{n} {UK_SHORT[unit]}" if lang == "uk" else f"{n} {unit if n == 1 else unit + 's'}"
+    return (UK_PER if lang == "uk" else CYCLES).get(cycle, "")
+
+
+def per_phrase(cycle, lang="en"):
+    """After a price in a sentence: " a month" / " на місяць", " every 4 weeks" / " кожні 4 тижні"."""
+    span = custom_span(cycle)
+    if span:
+        n, unit = span
+        return f" кожні {n} {uk_plural(n, *UK_UNITS[unit])}" if lang == "uk" else f" every {n} {unit if n == 1 else unit + 's'}"
+    if lang == "uk":
+        return {"weekly": " на тиждень", "monthly": " на місяць", "quarterly": " на квартал", "yearly": " на рік"}.get(cycle, "")
+    return {"weekly": " a week", "monthly": " a month", "quarterly": " a quarter", "yearly": " a year"}.get(cycle, "")
 
 
 def _rate_limited(ip, now=None):
@@ -79,7 +108,7 @@ def _validate(data):
     if isinstance(amount, bool) or not isinstance(amount, (int, float)) or not (0 <= amount <= 100000):
         return None, "Amount must be a number between 0 and 100000."
     cycle = r.get("cycle", "monthly")
-    if cycle not in CYCLES:
+    if cycle not in CYCLES and not custom_span(cycle):
         return None, "Unknown billing cycle."
     days = r.get("daysLeft")
     if days is not None and (isinstance(days, bool) or not isinstance(days, int) or abs(days) > 3660):
@@ -166,7 +195,7 @@ def build_email(r):
     lang = r.get("lang", "en")
     name = html.escape(r["name"])
     when = _when(r["daysLeft"], lang)
-    per = (UK_PER if lang == "uk" else CYCLES).get(r["cycle"], "")
+    per = per_label(r["cycle"], lang)
     price = money_str(r["amount"], r.get("currency")) + (f" / {per}" if per and r["amount"] else "")
     day = _nice_date(r["date"], lang)
     link = reminder_link(r)

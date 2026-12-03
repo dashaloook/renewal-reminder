@@ -175,7 +175,12 @@
   }
 
   // ---------- analytics (all derived from the reminder list) ----------
-  const step = (d, cycle, anchorDay) => cycle === 'weekly' ? addDays(d, 7) : cycle === 'monthly' ? addMonths(d, 1, anchorDay) : cycle === 'quarterly' ? addMonths(d, 3, anchorDay) : cycle === 'yearly' ? addMonths(d, 12, anchorDay) : null;
+  // A custom interval is kept in the same field as "every:N:unit" (unit day | week | month), e.g. every:4:week.
+  const CUSTOM_RE = /^every:([1-9]\d?):(day|week|month)$/;
+  const cycleSpan = (c) => { const m = CUSTOM_RE.exec(c || ''); if (m) return { n: Number(m[1]), unit: m[2], custom: true };
+    return ({ weekly: { n: 1, unit: 'week' }, monthly: { n: 1, unit: 'month' }, quarterly: { n: 3, unit: 'month' }, yearly: { n: 12, unit: 'month' } })[c] || null; };
+  const step = (d, cycle, anchorDay) => { const s = cycleSpan(cycle); if (!s) return null;
+    return s.unit === 'day' ? addDays(d, s.n) : s.unit === 'week' ? addDays(d, 7 * s.n) : addMonths(d, s.n, anchorDay); };
   function occurrences(r, from, to) {
     const out = []; if (!r.amount || r.status === 'cancelled') return out;
     let d = parse(r.date); const anchor = d.getDate(); let guard = 0;
@@ -184,7 +189,7 @@
   }
   const isActive = (r) => r.status !== 'cancelled';
   // own = in the reminder's own currency; otherwise in the main currency.
-  const monthlyEq = (r, own) => { if (!isActive(r)) return 0; const a = own ? Number(r.amount) || 0 : inMain(r); return r.cycle === 'weekly' ? a * 52 / 12 : r.cycle === 'monthly' ? a : r.cycle === 'quarterly' ? a / 3 : r.cycle === 'yearly' ? a / 12 : 0; };
+  const monthlyEq = (r, own) => { if (!isActive(r)) return 0; const a = own ? Number(r.amount) || 0 : inMain(r); const s = cycleSpan(r.cycle); if (!s) return 0; return s.unit === 'day' ? a * (365.25 / 12) / s.n : s.unit === 'week' ? a * (52 / 12) / s.n : a / s.n; };
   const yearly = (r) => {
     if (!isActive(r)) return 0;
     if (r.cycle === 'one-time') { const n = daysUntil(r.date); return n >= 0 && n <= 365 ? inMain(r) : 0; }
@@ -217,5 +222,5 @@
     });
   }
 
-  window.RR = { DAY, today, iso, parse, addDays, addMonths, daysUntil, off, USER, CATEGORIES, CYCLES, REASONS, TONES, TEMPLATES, tplRank, priceOf, RATES, convert, setMain, curOf, inMain, seedReminders, occurrences, analytics, monthlyEq, yearly, isActive, rollForward, SEED_STATS: { onTime: 7, total: 8 } };
+  window.RR = { DAY, today, iso, parse, addDays, addMonths, daysUntil, off, USER, CATEGORIES, CYCLES, REASONS, TONES, TEMPLATES, tplRank, priceOf, cycleSpan, step, CUSTOM_RE, RATES, convert, setMain, curOf, inMain, seedReminders, occurrences, analytics, monthlyEq, yearly, isActive, rollForward, SEED_STATS: { onTime: 7, total: 8 } };
 })();

@@ -19,9 +19,9 @@ const notifCopy = (r, followUp) => {
   const n = R.daysUntil(r.date); const name = r.name;
   if (followUp) return { title: L.t(`Time to decide on ${name}`), body: L.t('You asked us to remind you today. It only takes a moment.') };
   const when = n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
-  if (r.trial) { const perT = { weekly: ' a week', monthly: ' a month', quarterly: ' a quarter', yearly: ' a year' }[r.cycle] || ''; return { title: L.t(`${name}: free trial ends ${when}`), body: `${Number(r.amount) > 0 ? L.t(`Then it’s ${rMoney(r)}${perT}.`) + ' ' : ''}${L.t('Don’t need it? Cancel before the trial ends.')}` }; }
+  if (r.trial) { const perT = perPhrase(r.cycle); return { title: L.t(`${name}: free trial ends ${when}`), body: `${Number(r.amount) > 0 ? L.t(`Then it’s ${rMoney(r)}${perT}.`) + ' ' : ''}${L.t('Don’t need it? Cancel before the trial ends.')}` }; }
   if (r.category === 'document') return { title: L.t(`${name} expires ${when}`), body: L.t(n <= 0 ? 'Check what you need to renew it.' : 'Start renewing it now, so it doesn’t run out.') };
-  const per = { weekly: ' a week', monthly: ' a month', quarterly: ' a quarter', yearly: ' a year' }[r.cycle] || '';
+  const per = perPhrase(r.cycle);
   const ask = Number(r.amount) > 0 ? `Still worth ${rMoney(r)}${per}?` : 'Still need it?';
   return { title: L.t(`${name} renews ${when}`), body: `${L.t(ask)} ${L.t(n <= 0 ? 'Decide before you’re charged.' : n === 1 ? 'Decide before tomorrow’s charge.' : 'Take a moment to decide.')}` };
 };
@@ -33,7 +33,11 @@ const fmt = (s, opts) => { const d = R.parse(s); return L.date(d, opts || (d.get
 const rel = (n) => n < -1 ? `${-n} days ago` : n === -1 ? 'Yesterday' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`;
 const tone = (n) => n <= 2 ? 'red' : n <= 7 ? 'amber' : 'neutral';
 const cat = (id) => R.CATEGORIES.find((c) => c.id === id) || R.CATEGORIES[0];
-const cyc = (id) => R.CYCLES.find((c) => c.id === id) || R.CYCLES[1];
+const unitWord = (n, unit) => `${n} ${n === 1 ? unit : unit + 's'}`;
+// Custom intervals (every:4:week) read "Every 4 weeks" and "/ 4 weeks"; the rest come from R.CYCLES.
+const cyc = (id) => { const s = R.CUSTOM_RE.test(id || '') ? R.cycleSpan(id) : null; return s ? { id, label: `Every ${unitWord(s.n, s.unit)}`, per: unitWord(s.n, s.unit) } : R.CYCLES.find((c) => c.id === id) || R.CYCLES[1]; };
+// " a month", " every 4 weeks" — after a price in notifications.
+const perPhrase = (c) => { const s = R.CUSTOM_RE.test(c || '') ? R.cycleSpan(c) : null; return s ? ` every ${unitWord(s.n, s.unit)}` : ({ weekly: ' a week', monthly: ' a month', quarterly: ' a quarter', yearly: ' a year' })[c] || ''; };
 let QS = new URLSearchParams(location.search).get('state'); // empty | loading | error (also switchable from the profile menu)
 const DEMO_USER = { ...window.RR.USER };
 const LS_KEY = 'renewal-reminder-demo-v1';
@@ -828,7 +832,7 @@ function Dashboard({ ctx }) {
     ${!state.notif && !state.notifBlocked && !state.bannerDismissed && html`<div class="banner" role="region" aria-label="Notifications are off"><span class="ic"><${Icon} n="bell-off" /></span><div class="grow"><b>Turn on notifications so you don’t miss a renewal</b><div class="c2">Browser notifications are off. We only notify you about reminders you set.</div></div>
       <${Btn} sm onClick=${ctx.enableNotifications}>Turn on<//><${Btn} v="ghost" sm onClick=${() => ctx.update(() => ({ bannerDismissed: true }))}>Dismiss<//></div>`}
     <section class="hero" aria-labelledby="ud-h">
-      <div class="row gap12 ud-head"><h2 class="h2" id="ud-h">Unfinished decisions</h2>${unfinished.length > 0 && html`<span class="badge t-brand ud-count"><${Icon} n="hourglass" />${unfinished.length} waiting</span>`}<span class="grow"></span><a class="link ud-all" href="#/reminders?f=unfinished" onClick=${(e) => { e.preventDefault(); sessionStorage.setItem('rr-filter', 'unfinished'); go('reminders'); }}>View all</a></div>
+      <div class="row gap12 ud-head"><h2 class="h2" id="ud-h">Unfinished decisions</h2>${unfinished.length > 0 && html`<span class="badge t-brand ud-count"><${Icon} n="hourglass" />${unfinished.length} waiting</span>`}<span class="grow"></span><a class="link ud-all" href="#/reminders" onClick=${(e) => { e.preventDefault(); try { sessionStorage.setItem('rr-filter', 'all'); } catch (er) { /* ok */ } go('reminders'); }}>View all</a></div>
       ${unfinished.length ? html`<p class="c2" style=${{ margin: 0 }}>You postponed these. They’ll keep coming back until you decide — no pressure, just no surprises.</p>
         <div class="ucards">${unfinished.map((r) => html`<${UnfinishedCard} r=${r} ctx=${ctx} key=${r.id} />`)}</div>`
         : html`<div class="row gap16 ic-top" style=${{ padding: 20, background: 'var(--success-subtle)', borderRadius: 12 }}><${Icon} n="circle-check" c="pop" style=${{ color: 'var(--success)' }} /><div><b>${`All decided.${next ? ` Next renewal ${R.daysUntil(next.date) === 0 ? 'today' : R.daysUntil(next.date) === 1 ? 'tomorrow' : `in ${R.daysUntil(next.date)} days`}.` : ''}`}</b><div class="c2">Nothing is waiting for you. We’ll bring the next one here when it’s due.</div></div></div>`}
@@ -980,7 +984,7 @@ function DecideLater({ r, ctx, onClose }) {
     if (!passed) return r.date;
     if (r.cycle === 'one-time') return null;
     let d = R.parse(r.date); const a = d.getDate(); let g = 0;
-    while (R.daysUntil(R.iso(d)) < 1 && g++ < 400) d = r.cycle === 'weekly' ? R.addDays(d, 7) : R.addMonths(d, r.cycle === 'yearly' ? 12 : r.cycle === 'quarterly' ? 3 : 1, a);
+    while (R.daysUntil(R.iso(d)) < 1 && g++ < 400) d = R.step(d, r.cycle, a) || R.addMonths(d, 1, a);
     return R.iso(d);
   })();
   const charge = nextCharge || R.iso(R.addDays(R.today(), 30)); const n = R.daysUntil(charge);
@@ -1124,6 +1128,8 @@ function CreateForm({ ctx, editId }) {
   const [moreOpen, setMoreOpen] = useState(!!(editing && (editing.link || editing.note)));
   const loading = useLoading('form');
   const REMIND_OPTS = [1, 3, 7, 14, 30];
+  // The "every N" number while it's being typed (may be briefly empty); the saved interval lives in f.cycle.
+  const [customN, setCustomN] = useState(() => { const sp = editing && R.CUSTOM_RE.test(editing.cycle || '') ? R.cycleSpan(editing.cycle) : null; return String(sp ? sp.n : 4); });
   const [pref, setPref] = useState(editing ? editing.remind : 7); // the lead time the person actually asked for
   const leadDays = (date) => (date ? R.daysUntil(date) : null);
   // A reminder can't fire in the past: only offer lead times that fit before the charge, and fall back to the largest that fits.
@@ -1213,6 +1219,7 @@ function CreateForm({ ctx, editId }) {
   const setCur = (c) => { setDirty(true); setF((x) => ({ ...x, currency: c, amount: planPriced ? String(planPrice(plans[planIdx], c)) : priceFromTpl ? String(R.priceOf(tplData, c)) : x.amount })); };
   const picking = !editing && !tpl && !manualOn;
   const trial = !isDoc && !!f.trial;
+  const isCustom = R.CUSTOM_RE.test(f.cycle || ''); const span = isCustom ? R.cycleSpan(f.cycle) : null;
   // A free trial: remind 3 days before it turns paid (unless the person picks otherwise); back to 7 when switched off.
   const setTrial = (on) => { const p = on ? 3 : 7; setPref(p); setDirty(true); setF((x) => ({ ...x, trial: on, remind: fitRemind(p, x.date) })); };
   const linkFromTpl = !!(tplData && tplData.url && f.link === tplData.url);
@@ -1252,8 +1259,11 @@ function CreateForm({ ctx, editId }) {
       ${!isDoc && html`<label class="trial-row"><span class="col grow" style=${{ gap: 2 }}><b>Free trial</b><span class="small c2">${trial ? 'We’ll remind you before it turns into a paid subscription.' : 'Turn on if you’re trying it for free now.'}</span></span><input type="checkbox" role="switch" class="switch" checked=${trial} onChange=${(e) => setTrial(e.target.checked)} /></label>`}
       <div class="field"><label for="f-date">${isDoc ? 'Expiry date' : trial ? 'Trial ends' : 'Next charge date'} <span aria-hidden="true">*</span></label><${DateField} id="f-date" className=${errors.date ? 'err' : past ? 'warn' : ''} value=${f.date} invalid=${!!errors.date} describedBy="e-date" onChange=${(v) => set('date', v)} />
         ${errors.date ? html`<span class="msg err" id="e-date"><${Icon} n="info" c="xs" />${errors.date}</span>` : past ? html`<span class="msg warn" id="e-date"><${Icon} n="alert" c="xs" />This date is in the past. You can still save — just check it’s right.</span>` : null}</div>
-      ${!isDoc && html`<div class="field"><span class="flabel" id="cy-l">Billing cycle</span><div class="seg cycle-seg" role="radiogroup" aria-labelledby="cy-l">${R.CYCLES.map((c) => html`<button type="button" role="radio" aria-checked=${f.cycle === c.id} onClick=${() => set('cycle', c.id)}>${c.label}</button>`)}</div>
-        <select class="input cycle-select" aria-labelledby="cy-l" value=${f.cycle} onChange=${(e) => set('cycle', e.target.value)}>${R.CYCLES.map((c) => html`<option value=${c.id}>${c.label}</option>`)}</select></div>
+      ${!isDoc && html`<div class="field"><span class="flabel" id="cy-l">Billing cycle</span><div class="seg cycle-seg" role="radiogroup" aria-labelledby="cy-l">${R.CYCLES.map((c) => html`<button type="button" role="radio" aria-checked=${f.cycle === c.id} onClick=${() => set('cycle', c.id)}>${c.label}</button>`)}<button type="button" role="radio" aria-checked=${isCustom} onClick=${() => { if (!isCustom) set('cycle', 'every:4:week'); }}>Custom</button></div>
+        <select class="input cycle-select" aria-labelledby="cy-l" value=${isCustom ? 'custom' : f.cycle} onChange=${(e) => set('cycle', e.target.value === 'custom' ? (isCustom ? f.cycle : 'every:4:week') : e.target.value)}>${R.CYCLES.map((c) => html`<option value=${c.id}>${c.label}</option>`)}<option value="custom">Custom…</option></select>
+        ${isCustom && html`<div class="row custom-cycle" role="group" aria-label="Custom interval"><span>Every</span><input class="input" id="cy-n" type="number" inputmode="numeric" min="1" max="99" aria-label="How many" value=${customN}
+            onInput=${(e) => { const v = e.target.value; setCustomN(v); const n = parseInt(v, 10); if (n >= 1 && n <= 99) set('cycle', `every:${n}:${span.unit}`); }} onBlur=${() => setCustomN(String(span.n))} />
+          <select class="input" aria-label="Unit" value=${span.unit} onChange=${(e) => set('cycle', `every:${span.n}:${e.target.value}`)}>${[['day', 'days'], ['week', 'weeks'], ['month', 'months']].map(([u, l]) => html`<option value=${u}>${l}</option>`)}</select></div>`}</div>
 `}</section>
       ${html`<section class="fsec" aria-labelledby="s-price"><h2 class="fsec-h" id="s-price">${isDoc ? 'Cost' : 'Price'}</h2>
       <div class="field"><label for="f-amount">${trial ? 'Price after the trial (optional)' : isDoc ? 'Fee or payment (optional)' : 'Amount (optional)'}</label><div class="amount-row"><select class="input cur-select" aria-label="Currency" value=${f.currency} onChange=${(e) => setCur(e.target.value)}>${CURRENCIES.map(([c, sym]) => html`<option value=${c} key=${c}>${sym} ${c}</option>`)}</select><div class="input-wrap grow"><span style=${{ position: 'absolute', left: 16, top: 13 }} class="c2 body-l" aria-hidden="true">${curSym(f.currency)}</span><input id="f-amount" inputmode="decimal" class=${'input' + (errors.amount || amountBad ? ' err' : '')} style=${{ paddingLeft: 32 }} placeholder="0.00" value=${f.amount} aria-invalid=${!!(errors.amount || amountBad)} aria-describedby="e-amount" onInput=${(e) => set('amount', e.target.value)} /></div></div>
