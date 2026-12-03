@@ -26,5 +26,22 @@
     const err = new Error(data.error || `Something went wrong (${res.status}). Try again.`); err.code = data.code; throw err;
   }
 
-  window.RRApi = { sendReminder };
+  // Look a service up on the internet (server: Claude + web search; saved per service). Signed-in people only.
+  async function lookupService(query, currency) {
+    const token = window.RRCloud && window.RRCloud.enabled ? await window.RRCloud.idToken() : null;
+    if (!token) { const e = new Error('Log in to look up services online.'); e.code = 'signin_required'; throw e; }
+    const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 65000);
+    let res;
+    try {
+      res = await fetch('/api/lookup_service', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ query, currency }), signal: ctrl.signal });
+    } catch (e) {
+      throw new Error(e.name === 'AbortError' ? 'The lookup took too long. Try again.' : 'No connection to the server. Check your internet and try again.');
+    } finally { clearTimeout(timer); }
+    let data = {};
+    try { data = await res.json(); } catch (e) { /* no API here */ }
+    if (res.ok && data.ok) return data;
+    const err = new Error(data.error || `Something went wrong (${res.status}). Try again.`); err.code = data.code; throw err;
+  }
+
+  window.RRApi = { sendReminder, lookupService };
 })();

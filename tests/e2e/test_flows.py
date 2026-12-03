@@ -629,3 +629,25 @@ def test_quarterly_payments(page: Page, base_url, errors):
     expect(find(page, "QA Quarterly")).to_contain_text("Quarterly")
     expect(page.locator(".rrow", has_text="QA Quarterly")).to_have_count(1)
     assert page.evaluate("RR.monthlyEq({ amount: 90, cycle: 'quarterly', status: 'active', currency: 'USD' }, true)") == 30   # counts as $30 a month
+
+
+def test_service_not_in_the_list_can_be_looked_up_online(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/new")
+    page.locator("#tpl").fill("Mobbin")
+    page.get_by_role("option", name=re.compile("Look up “Mobbin” online")).click()   # in the suggestions; demo: not signed in
+    expect(page.locator(".lookup-card")).to_contain_text("Log in to look up services online.")
+    page.evaluate("""() => { window.RRApi.lookupService = async () => ({ ok: true, cached: false, service: {
+        name: 'Mobbin', site: 'https://mobbin.com', cancelUrl: 'https://mobbin.com/settings/billing', category: 'subscription',
+        plans: [{ name: 'Pro', price: 10, currency: 'USD', cycle: 'monthly' }, { name: 'Team', price: 25, currency: 'USD', cycle: 'monthly' }],
+        note: '', source: 'https://mobbin.com/pricing' } }); }""")
+    page.locator("#tpl").fill("Mobbin ")
+    page.keyboard.press("Enter")                                                # no match: the lookup is the first option
+    card = page.locator(".lookup-card")
+    expect(card).to_contain_text("Pro")
+    expect(card.locator("a.lb-site")).to_have_attribute("href", "https://mobbin.com")
+    card.get_by_role("button", name="Use this").click()
+    expect(page.locator("#f-name")).to_have_value("Mobbin")
+    expect(page.locator("#f-amount")).to_have_value("10")
+    expect(page.get_by_role("radiogroup", name="Mobbin plan").get_by_role("radio", name=re.compile("Team"))).to_be_visible()
+    expect(page.locator(".svc-head .brand-logo img")).to_have_attribute("src", re.compile("favicons\\?domain=mobbin.com"))

@@ -396,3 +396,63 @@ class SchemaTests(unittest.TestCase):
         sent = set(_re.findall(r"'([A-Za-z]+)'", js[js.index("R_FIELDS = ["):js.index("];", js.index("R_FIELDS = ["))]))
         self.assertEqual(allowed - sent, {"updatedAt"})   # updatedAt is added by the save itself
         self.assertEqual(sent - allowed, set())
+
+
+import lookup_service as lk  # noqa: E402
+
+
+class FakeStore:
+    def __init__(self, saved=None, counts=(1, 1)):
+        self.saved, self.counts, self.put = saved, counts, {}
+    def get_service(self, key, now):
+        return self.saved
+    def put_service(self, key, data, now):
+        self.put[key] = data
+    def count(self, uid, day):
+        return self.counts
+
+
+LK_FOUND = {"found": True, "name": "Mobbin", "official_site": "https://mobbin.com", "cancel_url": "https://mobbin.com/settings/billing",
+         "category": "subscription", "plans": [{"name": "Pro", "price": 10, "currency": "USD", "cycle": "monthly"},
+                                               {"name": "Bad", "price": -1, "currency": "USD", "cycle": "monthly"}],
+         "price_note": "From the pricing page.", "source_url": "javascript:alert(1)"}
+LK_ENV = {"ANTHROPIC_API_KEY": "k", "FIREBASE_SERVICE_ACCOUNT": "{}"}
+LK_H = {"Authorization": "Bearer t"}
+LK_USER = lambda key, tok: {"localId": "u1", "email": "a@x"}
+
+
+class LookupTests(unittest.TestCase):
+    def run_lookup(self, body, **kw):
+        kw.setdefault("lookup_fn", LK_USER)
+        kw.setdefault("store", FakeStore())
+        return lk.process("POST", kw.pop("headers", LK_H), json.dumps(body).encode(), env=kw.pop("env", LK_ENV), **kw)
+
+    def test_finds_cleans_and_saves(self):
+        store = FakeStore()
+        status, out = self.run_lookup({"query": "Mobbin", "currency": "UAH"}, store=store, claude_fn=lambda q, c, k: LK_FOUND)
+        self.assertEqual(status, 200)
+        svc = out["service"]
+        self.assertEqual((svc["name"], svc["site"], svc["cancelUrl"]), ("Mobbin", "https://mobbin.com", "https://mobbin.com/settings/billing"))
+        self.assertEqual([p["name"] for p in svc["plans"]], ["Pro"])          # impossible price dropped
+        self.assertEqual(svc["source"], "")                                     # only https links survive
+        self.assertIn("mobbin", store.put)                                      # saved for everyone after
+
+    def test_saved_copy_needs_no_claude_call(self):
+        def boom(*a):
+            raise AssertionError("should not call Claude")
+        status, out = self.run_lookup({"query": "mobbin"}, store=FakeStore(saved={"name": "Mobbin"}), claude_fn=boom)
+        self.assertEqual((status, out["cached"]), (200, True))
+
+    def test_needs_sign_in_key_and_limits(self):
+        self.assertEqual(self.run_lookup({"query": "Mobbin"}, headers={})[0], 401)
+        self.assertEqual(self.run_lookup({"query": "Mobbin"}, env={})[1].get("code"), "not_configured")
+        self.assertEqual(self.run_lookup({"query": "x"})[0], 400)
+        status, out = self.run_lookup({"query": "Mobbin"}, store=FakeStore(counts=(lk.PER_USER_DAY + 1, 1)), claude_fn=lambda *a: LK_FOUND)
+        self.assertEqual((status, out["code"]), (429, "limit"))
+        status, out = self.run_lookup({"query": "Mobbin"}, store=FakeStore(counts=(1, lk.ALL_USERS_DAY + 1)), claude_fn=lambda *a: LK_FOUND)
+        self.assertEqual(status, 429)
+
+    def test_nothing_found(self):
+        status, out = self.run_lookup({"query": "qwertyzzz"}, claude_fn=lambda *a: {"found": False})
+        self.assertEqual((status, out["service"]), (200, None))
+        self.assertIsNone(lk.clean({"found": True, "name": "X", "official_site": "http://x.com"}))   # not https: rejected

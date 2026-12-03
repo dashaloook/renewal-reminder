@@ -148,8 +148,9 @@ const TOPIC_COLOR = { tv: '#C2255C', dumbbell: '#E8590C', wifi: '#1971C2', dropl
   'id-card': '#7048E8', passport: '#364FC7', 'heart-pulse': '#E03131', house: '#2B8A3E', receipt: '#087F5B', 'shield-plain': '#1864AB', 'credit-card': '#3B5BDB', 'file-text': '#495057' };
 const CAT_ICON = { payment: 'credit-card', insurance: 'shield-plain', document: 'file-text', household: 'house' };
 const topicOf = (r) => { const n = String(r.name || '').toLowerCase(); const t = TOPICS.find(([re]) => re.test(n)); return t ? t[1] : CAT_ICON[r.category] || null; };
-const Logo = ({ r, size = '' }) => { const b = brandOf(r.name); const ic = b ? null : topicOf(r);
-  return b ? html`<span class=${`logo ${size} brand-logo`} aria-hidden="true"><img src=${`logos/${b}.svg`} alt="" width="24" height="24" loading="lazy" /></span>`
+const Logo = ({ r, size = '' }) => { const b = brandOf(r.name); const web = b ? null : (r.logo || (tplFor(r) || {}).logo); const ic = b || web ? null : topicOf(r);
+  return web ? html`<span class=${`logo ${size} brand-logo`} aria-hidden="true"><img src=${web} alt="" width="24" height="24" loading="lazy" referrerpolicy="no-referrer" /></span>`
+    : b ? html`<span class=${`logo ${size} brand-logo`} aria-hidden="true"><img src=${`logos/${b}.svg`} alt="" width="24" height="24" loading="lazy" /></span>`
     : ic ? html`<span class=${`logo ${size} topic-logo`} style=${{ color: TOPIC_COLOR[ic] || 'var(--brand)' }} aria-hidden="true"><${Icon} n=${ic} /></span>`
     : html`<span class=${`logo ${size} tone-${r.tone || 'lavender'}`} aria-hidden="true">${(r.name || '?').trim().charAt(0).toUpperCase()}</span>`; };
 const UrgBadge = ({ r }) => { const n = R.daysUntil(r.date); const t = r.status === 'cancelled' ? 'neutral' : tone(n);
@@ -191,6 +192,23 @@ const SiteLink = ({ t }) => (t && t.site ? html`<a class="lb-site" href=${t.site
   onMouseDown=${(e) => { e.preventDefault(); e.stopPropagation(); }} onClick=${(e) => e.stopPropagation()}>${hostOf(t.site)}<${Icon} n="external" c="xs" /></a>` : null);
 // The service a reminder is for (same name as a known one), so searching "apple" also finds your iCloud+.
 const tplFor = (r) => R.TEMPLATES.find((t) => t.name.toLowerCase() === String(r.name || '').trim().toLowerCase());
+// Services found on the internet (/api/lookup_service) become templates like the built-in ones, so plans,
+// prices, the cancel link and the logo work the same. Remembered on this device.
+const ONLINE_KEY = 'rr-online';
+const favicon = (site) => { const h = hostOf(site); return h ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=64` : ''; };
+const onlineTpl = (s) => {
+  const base = (s.plans[0] || {}).currency || 'USD'; const plans = s.plans.filter((p) => p.currency === base);
+  return { name: s.name, group: 'Online', url: s.cancelUrl || s.site, site: s.site, category: s.category || 'subscription', cycle: (plans[0] || {}).cycle || 'monthly', tone: 'lavender',
+    base, prices: { [base]: (plans[0] || {}).price || 0 }, plans: plans.length > 1 ? plans.map((p) => [p.name, { [base]: p.price }, p.cycle]) : undefined,
+    online: true, logo: favicon(s.site), note: s.note || '', source: s.source || '' };
+};
+const addOnline = (s) => {
+  const t = onlineTpl(s); const i = R.TEMPLATES.findIndex((x) => x.name.toLowerCase() === t.name.toLowerCase());
+  if (i >= 0) { if (R.TEMPLATES[i].online) R.TEMPLATES[i] = t; else return R.TEMPLATES[i]; } else R.TEMPLATES.push(t);
+  try { const all = JSON.parse(localStorage.getItem(ONLINE_KEY) || '{}'); all[t.name.toLowerCase()] = s; localStorage.setItem(ONLINE_KEY, JSON.stringify(all)); } catch (e) { /* ok */ }
+  return t;
+};
+try { Object.values(JSON.parse(localStorage.getItem(ONLINE_KEY) || '{}')).forEach((s) => { if (s && s.name && s.site && Array.isArray(s.plans) && !R.TEMPLATES.some((x) => x.name.toLowerCase() === s.name.toLowerCase())) R.TEMPLATES.push(onlineTpl(s)); }); } catch (e) { /* ok */ }
 const go = (p) => { location.hash = '#/' + p; };
 
 // =====================================================================
@@ -586,7 +604,7 @@ function Clear({ show, label, target, onClear, single, children }) {
 function EmptyState({ title = 'No reminders yet' }) {
   const pop = ['Netflix', 'Spotify Family', 'iCloud+'];
   const start = (n) => { try { if (n) sessionStorage.setItem('rr-tpl', n); } catch (e) { /* ok */ } go('new'); };
-  return html`<div class="card empty empty-hero"><img class="mascot-empty" src="duck-empty.png" width="160" height="160" alt="" /><h2 class="h2">${title}</h2><p class="c2" style=${{ maxWidth: 440, margin: 0 }}>Add a subscription, payment, document or insurance. We’ll remind you before it renews and help you decide.</p><${Btn} icon="plus" onClick=${() => start()}>Add your first reminder<//>
+  return html`<div class="card empty empty-hero"><picture><source type="image/webp" srcset="duck-empty.webp?v=202612031240" /><img class="mascot-empty" src="duck-empty.png?v=202612031240" width="160" height="160" alt="" /></picture><h2 class="h2">${title}</h2><p class="c2" style=${{ maxWidth: 440, margin: 0 }}>Add a subscription, payment, document or insurance. We’ll remind you before it renews and help you decide.</p><${Btn} icon="plus" onClick=${() => start()}>Add your first reminder<//>
     <div class="row wrap" style=${{ justifyContent: 'center', gap: 8 }} role="group" aria-label="Popular services"><span class="small c3">Popular:</span>${pop.map((n) => html`<button type="button" class="chip" onClick=${() => start(n)}>${n}</button>`)}</div></div>`;
 }
 
@@ -1092,6 +1110,11 @@ function CreateForm({ ctx, editId }) {
   const [q, setQ] = useState(''); const [open, setOpen] = useState(false); const [hi, setHi] = useState(0); const [tpl, setTpl] = useState(null);
   // Two stages for a new reminder: pick a service (or 'Enter manually'), then its details. Editing opens on the details.
   const [manualOn, setManualOn] = useState(false);
+  // Online lookup of a service that isn't in the list: { q, status: 'loading' | 'found' | 'none' | 'error', t, s, error, code }
+  const [look, setLook] = useState(null);
+  const runLookup = (raw) => { const qq = String(raw || '').trim(); if (qq.length < 2) return; setOpen(false); setLook({ q: qq, status: 'loading' });
+    window.RRApi.lookupService(qq, CUR).then((d) => setLook(d.service ? { q: qq, status: 'found', s: d.service, t: addOnline(d.service) } : { q: qq, status: 'none' }))
+      .catch((e) => setLook({ q: qq, status: 'error', error: e.message, code: e.code })); };
   const [moreOpen, setMoreOpen] = useState(!!(editing && (editing.link || editing.note)));
   const loading = useLoading('form');
   const REMIND_OPTS = [1, 3, 7, 14, 30];
@@ -1106,7 +1129,12 @@ function CreateForm({ ctx, editId }) {
   // the "remind me" choice must fit before it: 7 days can't be picked for a charge in 6 days.
   useEffect(() => { const l = leadDays(f.date); const bad = l !== null && (l < 1 ? f.remind !== 0 : (f.remind < 1 || f.remind > l)); if (bad) setF((x) => ({ ...x, remind: fitRemind(pref, x.date) })); }, [f.date, f.remind]);
   const results = q.trim() ? R.TEMPLATES.map((t) => [t, R.tplRank(t, q)]).filter(([, r]) => r < 9).sort((a, b) => a[1] - b[1]).map(([t]) => t) : R.TEMPLATES.filter((t) => t.category === 'subscription').slice(0, 8);
+  // Offer the online lookup when what's typed isn't exactly one of the known services.
+  const canLook = q.trim().length >= 2 && !results.some((t) => t.name.toLowerCase() === q.trim().toLowerCase());
+  const manualIdx = results.length + (canLook ? 1 : 0);
   useEffect(() => { try { const n = loading ? null : sessionStorage.getItem('rr-tpl'); if (n && !editId) { sessionStorage.removeItem('rr-tpl'); const t = R.TEMPLATES.find((x) => x.name === n); if (t) applyTpl(t); } } catch (e) { /* ok */ } }, [loading]);
+  // From the main search: "Look up “X” online".
+  useEffect(() => { try { const v = loading ? null : sessionStorage.getItem('rr-lookup'); if (v && !editId) { sessionStorage.removeItem('rr-lookup'); setQ(v); runLookup(v); } } catch (e) { /* ok */ } }, [loading]);
   const applyTpl = (t) => { setF((x) => { const price = R.priceOf(t, x.currency); const pl = (t.plans || []).find((p) => R.priceOf({ base: t.base, ua: t.ua, prices: p[1] }, x.currency) === price); return { ...x, link: t.url || x.link || '', name: t.name, category: t.category, amount: price ? String(price) : '', cycle: t.cycle, tone: t.tone, plan: pl ? pl[0] : '' }; }); setTpl(t.name); setQ(''); setOpen(false); setDirty(true); setErrors({}); setTimeout(() => { const el = document.getElementById(f.date ? 'f-amount' : 'f-date'); if (el) el.focus(); }, 0); };
   const manual = () => { setF((x) => ({ ...blank, name: q.trim() })); setTpl(null); setManualOn(true); setOpen(false); setQ(''); setTimeout(() => { const el = document.getElementById('f-name'); if (el) el.focus(); }, 0); };
   // Back to the service list; what's tied to the old service (name, price, link…) goes, the date stays.
@@ -1177,11 +1205,21 @@ function CreateForm({ ctx, editId }) {
         <div style=${{ position: 'relative' }}><label for="tpl" class="sr-only">Search service templates</label>
           <div class="input-wrap"><${Clear} single show=${!!q} label="Clear search" target="tpl" onClear=${() => { setQ(''); setOpen(true); }}><input id="tpl" class="input" style=${{ paddingLeft: 44 }} role="combobox" aria-expanded=${open} aria-controls="tpl-list" aria-autocomplete="list" autocomplete="off" placeholder="Search services, e.g. Netflix, Spotify, iCloud" value=${q}
             onInput=${(e) => { setQ(e.target.value); setOpen(true); setHi(0); }} onFocus=${() => setOpen(true)} onClick=${() => setOpen(true)} onBlur=${() => setTimeout(() => setOpen(false), 150)}
-            onKeyDown=${(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi(Math.min(hi + 1, results.length)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(Math.max(hi - 1, 0)); } else if (e.key === 'Enter') { e.preventDefault(); hi < results.length ? applyTpl(results[hi]) : manual(); } else if (e.key === 'Escape') { setOpen(false); } }} /><//>
+            onKeyDown=${(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi(Math.min(hi + 1, manualIdx)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(Math.max(hi - 1, 0)); } else if (e.key === 'Enter') { e.preventDefault(); hi < results.length ? applyTpl(results[hi]) : canLook && hi === results.length ? runLookup(q) : manual(); } else if (e.key === 'Escape') { setOpen(false); } }} /><//>
             <span style=${{ position: 'absolute', left: 14, top: 14 }} class="c3"><${Icon} n="search" /></span></div>
           ${open && html`<div class="listbox" id="tpl-list" role="listbox" aria-label=${q.trim() ? 'Matching services' : 'Popular subscriptions'}><div class="lb-h" aria-hidden="true">${q.trim() ? (results.length ? 'Results' : 'No matching service') : 'Popular subscriptions'}</div>${results.map((t, i) => html`<div class="option" role="option" aria-selected=${i === hi} onMouseDown=${(e) => { e.preventDefault(); applyTpl(t); }}><${Logo} r=${t} size="sm" /><span class="grow"><b>${q.trim() && t.name.toLowerCase().startsWith(q.trim().toLowerCase()) ? html`<span class="hl">${t.name.slice(0, q.trim().length)}</span>${t.name.slice(q.trim().length)}` : t.name}</b><span class="small c3" style=${{ display: 'block' }}>${cat(t.category).one}${R.priceOf(t, CUR) ? ` · ${money(R.priceOf(t, CUR))} / ${cyc(t.cycle).per}` : ''}${t.site ? ' · ' : ''}<${SiteLink} t=${t} /></span></span></div>`)}
-            <div class="option" role="option" aria-selected=${hi === results.length} onMouseDown=${(e) => { e.preventDefault(); manual(); }}><span class="logo sm" style=${{ background: 'var(--subtle)' }}><${Icon} n="pencil" c="xs" /></span><b>${q.trim() ? `Enter “${q.trim()}” manually` : 'Enter manually'}</b></div></div>`}
+            ${canLook && html`<div class="option" role="option" aria-selected=${hi === results.length} onMouseDown=${(e) => { e.preventDefault(); runLookup(q); }}><span class="logo sm" style=${{ background: 'var(--brand-subtle)', color: 'var(--brand)' }}><${Icon} n="search" c="xs" /></span><span class="grow"><b>${`Look up “${q.trim()}” online`}</b><span class="small c3" style=${{ display: 'block' }}>Logo, site and prices from the internet</span></span></div>`}
+            <div class="option" role="option" aria-selected=${hi === manualIdx} onMouseDown=${(e) => { e.preventDefault(); manual(); }}><span class="logo sm" style=${{ background: 'var(--subtle)' }}><${Icon} n="pencil" c="xs" /></span><b>${q.trim() ? `Enter “${q.trim()}” manually` : 'Enter manually'}</b></div></div>`}
         </div>
+        ${!open && canLook && (!look || look.q !== q.trim()) && html`<div class="row wrap lookup-ask"><span class="small c2">Not in the list?</span><button type="button" class="link small" onClick=${() => runLookup(q)}><${Icon} n="search" c="xs" />${`Look up “${q.trim()}” online`}</button></div>`}
+        ${look && html`<div class="lookup-card" role="status" aria-live="polite">${look.status === 'loading'
+          ? html`<div class="row gap12"><span class="spinner"></span><div class="col" style=${{ gap: 2 }}><b>${`Looking up “${look.q}” on the internet…`}</b><span class="small c3">It usually takes 10–30 seconds.</span></div></div>`
+          : look.status === 'found' ? html`<div class="row gap12 ic-top"><${Logo} r=${look.t} size="lg" /><div class="grow col" style=${{ gap: 4, minWidth: 0 }}><b class="h3">${look.s.name}</b><span class="small"><${SiteLink} t=${look.t} /></span>
+              ${look.s.plans.length ? html`<ul class="lookup-plans">${look.s.plans.map((p) => html`<li key=${p.name}>${p.name}${' · '}<b>${money(p.price, p.currency)}</b>${cyc(p.cycle).per ? ` / ${cyc(p.cycle).per}` : ''}</li>`)}</ul>` : html`<span class="small c3">No prices found — you can type yours.</span>`}
+              <span class="small c3">${look.s.source ? html`Found online · <a class="link" href=${look.s.source} target="_blank" rel="noopener">${hostOf(look.s.source)}</a>. Check it’s right before saving.` : 'Found online. Check it’s right before saving.'}</span></div></div>
+              <div class="row wrap"><${Btn} sm icon="check" onClick=${() => { const t = look.t; setLook(null); applyTpl(t); }}>Use this<//><${Btn} sm v="ghost" onClick=${() => { setLook(null); manual(); }}>Not it — enter it myself<//></div>`
+          : look.status === 'none' ? html`<div class="col gap8"><b>${`Couldn’t find “${look.q}” online.`}</b><div class="row wrap"><${Btn} sm v="secondary" icon="pencil" onClick=${() => { setLook(null); manual(); }}>Enter it myself<//></div></div>`
+          : html`<div class="col gap8"><span class="msg warn"><${Icon} n="info" c="xs" />${look.error}</span><div class="row wrap">${!['signin_required', 'not_configured', 'limit'].includes(look.code) && html`<${Btn} sm v="secondary" icon="refresh" onClick=${() => runLookup(look.q)}>Try again<//>`}<${Btn} sm v="ghost" icon="pencil" onClick=${() => { setLook(null); manual(); }}>Enter it myself<//></div></div>`}</div>`}
         <div class="row wrap">${R.TEMPLATES.slice(0, 7).map((t) => html`<button type="button" class="chip" aria-pressed=${tpl === t.name} onClick=${() => applyTpl(t)}>${tpl === t.name && html`<${Icon} n="check" c="s" />`}${t.name}</button>`)}<button type="button" class="chip dashed" onClick=${manual}><${Icon} n="pencil" c="xs" />Enter manually</button></div>
         </div>` : html`
       <div class="col gap16"><div class="row fsec-top"><h2 class="fsec-h">${isDoc ? 'What expires' : 'What you pay for'}</h2>${!editing && html`<button type="button" class="link small" onClick=${changeSvc}><${Icon} n="chevron-left" c="xs" />Choose another service</button>`}</div>
@@ -1373,8 +1411,8 @@ function ListScreen({ ctx }) {
       <div class="row scroll-x" role="group" aria-label="Category">${[['all', 'All categories'], ...R.CATEGORIES.map((c) => [c.id, `${c.label} · ${all.filter((r) => r.category === c.id).length}`])].map(([id, l]) => html`<button class="chip" aria-pressed=${catF === id} onClick=${() => setCatF(id)}>${catF === id && html`<${Icon} n="check" c="s" />`}${l}</button>`)}</div>
     </div>
     ${searching && items.length > 0 && html`<div class="row search-head" role="status"><b>${`${items.length} result${items.length === 1 ? '' : 's'} for “${q.trim()}”`}</b><span class="grow"></span><button type="button" class="link" onClick=${() => setQ('')}>Clear search</button></div>`}
-    ${!items.length ? html`<div class="card empty"><span class="ic t-neutral"><${Icon} n="search" /></span><h2 class="h2">Nothing found</h2><p class="c2" style=${{ margin: 0 }}>${q ? `No reminders match “${q.trim()}”. ` : 'No reminders match these filters. '}${newTpls.length ? 'Not added yet?' : 'Try another name, or reset filters.'}</p>
-        <div class="row wrap" style=${{ justifyContent: 'center' }}>${newTpls.slice(0, 1).map((t) => html`<${Btn} icon="plus" onClick=${() => { try { sessionStorage.setItem('rr-tpl', t.name); } catch (e) { /* ok */ } go('new'); }}>Add ${t.name}<//>${t.site && html`<a class="btn ghost" href=${t.site} target="_blank" rel="noopener">${hostOf(t.site)}<${Icon} n="external" c="s" /></a>`}`)}<${Btn} v="secondary" icon="reset" onClick=${resetF}>${searching ? 'Clear search' : 'Reset filters'}<//></div></div>`
+    ${!items.length ? html`<div class="card empty"><span class="ic t-neutral"><${Icon} n="search" /></span><h2 class="h2">Nothing found</h2><p class="c2" style=${{ margin: 0 }}>${q ? `No reminders match “${q.trim()}”. ` : 'No reminders match these filters. '}${newTpls.length ? 'Not added yet?' : searching ? 'Not in our list? Look it up online.' : 'Try another name, or reset filters.'}</p>
+        <div class="row wrap" style=${{ justifyContent: 'center' }}>${newTpls.slice(0, 1).map((t) => html`<${Btn} icon="plus" onClick=${() => { try { sessionStorage.setItem('rr-tpl', t.name); } catch (e) { /* ok */ } go('new'); }}>Add ${t.name}<//>${t.site && html`<a class="btn ghost" href=${t.site} target="_blank" rel="noopener">${hostOf(t.site)}<${Icon} n="external" c="s" /></a>`}`)}${searching && !newTpls.length && term.length >= 2 && html`<${Btn} icon="search" onClick=${() => { try { sessionStorage.setItem('rr-lookup', q.trim()); } catch (e) { /* ok */ } go('new'); }}>${`Look up “${q.trim()}” online`}<//>`}<${Btn} v="secondary" icon="reset" onClick=${resetF}>${searching ? 'Clear search' : 'Reset filters'}<//></div></div>`
     : view === 'calendar' && !searching ? calendar
     : groups.map(([g, rs]) => html`<section class="card list-card" aria-label=${g} key=${g}><div class="group-h">${g}<span class="c3" style=${{ fontWeight: 400 }}>${rs.length}</span></div>${rs.map((r) => html`<${Row} r=${r} ctx=${ctx} key=${r.id} />`)}</section>`)}`;
 }
