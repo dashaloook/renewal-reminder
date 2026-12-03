@@ -81,7 +81,7 @@ fi
 step "Merge when checks pass"
 gh pr merge "$PR" --auto --merge >/dev/null 2>&1 || true
 for _ in $(seq 1 80); do
-  STATE=$(gh pr view "$PR" --json state -q .state)
+  STATE=$(gh pr view "$PR" --json state -q .state 2>/dev/null)
   [ "$STATE" = "MERGED" ] && break
   if gh pr view "$PR" --json statusCheckRollup -q '.statusCheckRollup[].conclusion' | grep -q FAILURE; then
     echo "✗ A check failed: $(gh pr view "$PR" --json url -q .url)"; exit 1

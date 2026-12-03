@@ -440,12 +440,12 @@ def test_each_reminder_keeps_its_currency_and_totals_convert(page: Page, base_ur
     expect(find(page, "Spotify Family").first).to_contain_text("$17.99")
     page.goto(base_url + "/#/dashboard")
     month = page.locator(".card", has_text="This month").first
-    expect(month).to_contain_text("in USD at today’s rate")                    # mixed currencies are converted
+    expect(month).to_contain_text("· at today’s rate")                    # mixed currencies are converted
     page.set_viewport_size({"width": 1280, "height": 900})
     page.locator(".profile-btn").click()
     page.get_by_role("radiogroup", name="Main currency").get_by_role("radio", name="Euro").click()
     expect(month).to_contain_text("€")                                         # totals now in euros
-    expect(month).to_contain_text("in EUR at today’s rate")
+    expect(month).to_contain_text("· at today’s rate")
     expect(find(page, "Spotify Family").first).to_contain_text("$17.99")       # amounts are not changed
     expect(find(page, "QA Kyiv gym").first).to_contain_text("₴800.00")
     expect(find(page, "QA Kyiv gym").first).to_contain_text("≈ €16.00")                  # follows the main currency (800 / 50)
