@@ -31,6 +31,8 @@ jobs:
           node-version: '20'
       - run: for f in *.js; do node --check "$f" || exit 1; done
       - run: python3 -c "import json; [json.load(open(f)) for f in ('vercel.json', 'manifest.webmanifest')]"
+      - name: Cache versions in index.html match the files (run python3 tools/stamp.py)
+        run: python3 tools/stamp.py --check
 
   rules:
     name: Database rules (Firebase emulator)
