@@ -677,3 +677,19 @@ def test_documents_can_have_a_fee_and_duplicates_are_named_briefly(page: Page, b
     page.get_by_role("button", name="Save reminder").click()
     page.get_by_role("dialog", name=re.compile("Added")).get_by_role("button", name="Go to my list").click()
     expect(find(page, "QA Passport fee")).to_contain_text("$45.00")
+
+
+def test_list_view_shows_one_month_with_arrows(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/reminders")
+    page.get_by_role("radio", name="List view").click()
+    title = page.locator("#ml-h")
+    now = dt.date.today()
+    expect(title).to_contain_text(str(now.year))
+    first = page.locator(".rrow").count()
+    assert first > 0
+    page.get_by_role("button", name="Next month").click()
+    expect(title).not_to_have_text(re.compile(now.strftime("%B")))             # moved on a month
+    expect(page.locator(".rrow", has_text="Spotify Family")).to_have_count(1)  # monthly: appears every month
+    page.get_by_role("button", name="Go to today").click()
+    expect(title).to_contain_text(now.strftime("%B"))
