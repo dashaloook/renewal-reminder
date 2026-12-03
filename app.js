@@ -1344,6 +1344,8 @@ function ListScreen({ ctx }) {
   const inMonth = occ.filter((o) => o.iso.slice(0, 7) === mKey).sort((a, b) => a.iso.localeCompare(b.iso) || a.r.name.localeCompare(b.r.name));
   const live = (list) => list.filter((o) => o.r.status !== 'cancelled'); // cancelled items stay visible but aren't "due"
   const monthDue = live(inMonth); const monthSum = monthDue.reduce((s, o) => s + R.inMain(o.r), 0);
+  // List view: this month's charges (recurring ones on each of their dates), in the chosen order.
+  const monthRows = (sort === 'date' ? inMonth : [...inMonth].sort((a, b) => items.indexOf(a.r) - items.indexOf(b.r))).map((o) => ({ ...o.r, date: o.iso }));
   const dayItems = byDay[sel] || []; const rest = inMonth.filter((o) => o.iso !== sel);
   const nextAfter = (iso) => { const from = R.addDays(R.parse(iso), 1); const to = R.addMonths(from, 13); return items.flatMap((r) => occOf(r, from, to).map((d) => ({ r, iso: R.iso(d) }))).sort((a, b) => a.iso.localeCompare(b.iso))[0]; };
   const focusDay = (iso) => setTimeout(() => { const el = document.querySelector(`[data-day="${iso}"]`); if (el) el.focus(); }, 0);
@@ -1379,12 +1381,14 @@ function ListScreen({ ctx }) {
   const nx = !dayItems.length && nextAfter(sel); const nxMonth = !rest.length && nextAfter(R.iso(mEnd));
   const selD = R.parse(sel);
 
-  const calendar = html`<section class="card cal" aria-labelledby="cal-h">
-      <div class="cal-head">
-        <div class="col cal-name"><h2 class="h2 cal-title" id="cal-h" aria-live="polite">${L.date(month, { month: 'long', year: 'numeric' })}</h2>
+  // Month name with ‹ › and Today — the same header for the calendar and the list.
+  const monthHead = (hid) => html`<div class="cal-head">
+        <div class="col cal-name"><h2 class="h2 cal-title" id=${hid} aria-live="polite">${((t) => t.charAt(0).toUpperCase() + t.slice(1))(L.date(month, { month: 'long', year: 'numeric' }))}</h2>
           <span class="c2 small">${monthDue.length ? `${monthDue.length} due in ${monthName(month)}${monthSum ? ' · ' + money(monthSum) : ''}` : `Nothing due in ${monthName(month)}`}</span></div>
         <div class="row cal-nav"><button class="icon-btn" aria-label="Go to today" title="Today" disabled=${atToday} onClick=${() => pick(todayIso, true)}><${Icon} n="calendar-today" /></button><button class="icon-btn" aria-label="Previous month" onClick=${() => shiftMonth(-1)}><${Icon} n="chevron-left" /></button><button class="icon-btn" aria-label="Next month" onClick=${() => shiftMonth(1)}><${Icon} n="chevron-right" /></button></div>
-      </div>
+      </div>`;
+  const calendar = html`<section class="card cal" aria-labelledby="cal-h">
+      ${monthHead('cal-h')}
       <div class="cal-grid" role="group" aria-label=${`${L.date(month, { month: 'long', year: 'numeric' })}. ${L.t('Use arrow keys to move between days, Page Up and Page Down to change month.')}`} onKeyDown=${onKey}>
         ${WEEK.map((w) => html`<span class="cal-wd" aria-hidden="true" key=${w}>${w}</span>`)}${cells}
       </div>
@@ -1422,7 +1426,10 @@ function ListScreen({ ctx }) {
     ${!items.length ? html`<div class="card empty"><span class="ic t-neutral"><${Icon} n="search" /></span><h2 class="h2">Nothing found</h2><p class="c2" style=${{ margin: 0 }}>${q ? `No reminders match “${q.trim()}”. ` : 'No reminders match these filters. '}${newTpls.length ? 'Not added yet?' : searching && lookReady ? 'Not in our list? Look it up online.' : 'Try another name, or reset filters.'}</p>
         <div class="row wrap" style=${{ justifyContent: 'center' }}>${newTpls.slice(0, 1).map((t) => html`<${Btn} icon="plus" onClick=${() => { try { sessionStorage.setItem('rr-tpl', t.name); } catch (e) { /* ok */ } go('new'); }}>Add ${t.name}<//>${t.site && html`<a class="btn ghost" href=${t.site} target="_blank" rel="noopener">${hostOf(t.site)}<${Icon} n="external" c="s" /></a>`}`)}${lookReady && searching && !newTpls.length && term.length >= 2 && html`<${Btn} icon="search" onClick=${() => { try { sessionStorage.setItem('rr-lookup', q.trim()); } catch (e) { /* ok */ } go('new'); }}>${`Look up “${q.trim()}” online`}<//>`}<${Btn} v="secondary" icon="reset" onClick=${resetF}>${searching ? 'Clear search' : 'Reset filters'}<//></div></div>`
     : view === 'calendar' && !searching ? calendar
-    : groups.map(([g, rs]) => html`<section class="card list-card" aria-label=${g} key=${g}><div class="group-h">${g}<span class="c3" style=${{ fontWeight: 400 }}>${rs.length}</span></div>${rs.map((r) => html`<${Row} r=${r} ctx=${ctx} key=${r.id} />`)}</section>`)}`;
+    : searching ? groups.map(([g, rs]) => html`<section class="card list-card" aria-label=${g} key=${g}><div class="group-h">${g}<span class="c3" style=${{ fontWeight: 400 }}>${rs.length}</span></div>${rs.map((r) => html`<${Row} r=${r} ctx=${ctx} key=${r.id} />`)}</section>`)
+    : html`<section class="card month-bar" aria-labelledby="ml-h">${monthHead('ml-h')}</section>
+      ${monthRows.length ? html`<section class="card list-card" aria-label=${L.date(month, { month: 'long', year: 'numeric' })}>${monthRows.map((r) => html`<${Row} r=${r} ctx=${ctx} key=${r.id + r.date} />`)}</section>`
+        : html`<div class="card empty"><span class="ic t-neutral"><${Icon} n="calendar" /></span><p class="c2" style=${{ margin: 0 }}>${`Nothing due in ${monthName(month)}`}</p>${(() => { const nx = nextAfter(R.iso(mEnd)); return nx && html`<${Btn} v="secondary" iconR="arrow-right" onClick=${() => pick(nx.iso)}>${`Next: ${nx.r.name}, ${fmt(nx.iso)}`}<//>`; })()}</div>`}`}`;
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
