@@ -803,3 +803,9 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 .switch:checked::after{transform:translateX(18px)}
 .switch:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .toast.error>.icon:first-child{color:#FF9B8F}
+
+/* Official site next to a service suggestion (apple.com ↗) */
+.lb-site{display:inline-flex;align-items:center;gap:3px;color:var(--brand);text-decoration:none;white-space:nowrap;vertical-align:bottom}
+.lb-site .icon{width:12px;height:12px}
+.lb-site:hover{text-decoration:underline}
+#ls-sug{min-width:min(360px,calc(100vw - 32px))}

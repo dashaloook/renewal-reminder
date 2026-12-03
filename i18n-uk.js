@@ -14,7 +14,7 @@
 
   // Brand and product names: kept as they are (listed so they aren't reported as missing).
   ['Netflix', 'Spotify', 'Spotify Family', 'YouTube Premium', 'ChatGPT', 'ChatGPT Plus', 'Claude', 'iCloud+', 'Google One', 'Adobe Creative Cloud',
-    'Telegram Premium', 'Meta Verified', 'X Premium', 'Snapchat+', 'Megogo', 'Kyivstar TV', 'Sweet.tv', 'Prime Video', 'Renewal Reminder',
+    'Telegram Premium', 'Apple Music', 'Apple TV+', 'Apple One', 'Meta Verified', 'X Premium', 'Snapchat+', 'Megogo', 'Kyivstar TV', 'Sweet.tv', 'Prime Video', 'Renewal Reminder',
     'USD', 'EUR', 'UAH', 'NBU', 'AI', 'Pro', 'Max 5×', 'Max 20×', 'Premium', 'Basic', 'Standard', 'Light', 'Maximum', 'Start', 'Plus', 'Family', 'Individual', 'Duo', 'Student', 'Instagram / Facebook', 'All Apps', 'alex@example.com', 'English', 'ENG', 'УКР', 'Українська']
     .forEach((b) => { UK[b] = b; });
 
@@ -182,7 +182,7 @@
     'Name A–Z': 'Назва А–Я', 'Amount ↓': 'Сума ↓', 'Next date': 'Найближча дата', 'All results': 'Усі результати', 'Later this month': 'Пізніше цього місяця', 'Later on': 'Пізніше',
 
     'Note for future you, e.g. “Ask Sam for the password” (optional)': 'Нотатка для себе в майбутньому, напр. «Спитати пароль у Сашка» (необовʼязково)',
-    'Postponed because:': 'Відкладено, бо:', 'renews': 'списання', 'Typical': 'Типова ціна для', 'price. Change it if yours differs.': '— зміни, якщо в тебе інша.', 'Your own price. It’s saved as you typed it.': 'Твоя ціна. Збережемо її саме такою.', 'Free trial': 'Пробний період', 'Your account didn’t accept this change. It’s kept on this device. Reload the page and try again; if it keeps happening, tell us.': 'Акаунт не прийняв цю зміну. Вона збережена на цьому пристрої. Онови сторінку й спробуй ще раз; якщо повториться — напиши нам.', 'We’ll remind you before it turns into a paid subscription.': 'Нагадаємо, перш ніж він стане платним.', 'Turn on if you’re trying it for free now.': 'Увімкни, якщо зараз користуєшся безкоштовно.', 'Trial ends': 'Пробний період до', 'Price after the trial (optional)': 'Ціна після пробного (необовʼязково)', 'After the trial': 'Після пробного', 'Don’t need it? Cancel before the trial ends.': 'Не потрібно — скасуй до кінця пробного.', 'Check the details and choose when to be reminded.': 'Перевір деталі й обери, коли нагадати.', 'Change what you need. The reminder updates when you save.': 'Зміни потрібне — нагадування оновиться, щойно збережеш.', 'What you pay for': 'За що платиш', 'What expires': 'Що закінчується', 'Choose another service': 'Обрати інший сервіс', 'When you pay': 'Коли платиш', 'When it expires': 'Коли закінчується', 'Price': 'Ціна', 'More details': 'Більше деталей', 'Cancel link added': 'Посилання для скасування додано', 'Cancel link': 'Посилання для скасування', 'Cancel link and a note, optional': 'Посилання для скасування й нотатка — за бажанням',
+    'Postponed because:': 'Відкладено, бо:', 'renews': 'списання', 'Typical': 'Типова ціна для', 'price. Change it if yours differs.': '— зміни, якщо в тебе інша.', 'Your own price. It’s saved as you typed it.': 'Твоя ціна. Збережемо її саме такою.', 'Free trial': 'Пробний період', 'Results': 'Результати', 'If it isn’t in your inbox, check Spam and mark it “Not spam”.': 'Якщо листа немає у «Вхідних», перевір «Спам» і познач його «Не спам».', 'Your account didn’t accept this change. It’s kept on this device. Reload the page and try again; if it keeps happening, tell us.': 'Акаунт не прийняв цю зміну. Вона збережена на цьому пристрої. Онови сторінку й спробуй ще раз; якщо повториться — напиши нам.', 'We’ll remind you before it turns into a paid subscription.': 'Нагадаємо, перш ніж він стане платним.', 'Turn on if you’re trying it for free now.': 'Увімкни, якщо зараз користуєшся безкоштовно.', 'Trial ends': 'Пробний період до', 'Price after the trial (optional)': 'Ціна після пробного (необовʼязково)', 'After the trial': 'Після пробного', 'Don’t need it? Cancel before the trial ends.': 'Не потрібно — скасуй до кінця пробного.', 'Check the details and choose when to be reminded.': 'Перевір деталі й обери, коли нагадати.', 'Change what you need. The reminder updates when you save.': 'Зміни потрібне — нагадування оновиться, щойно збережеш.', 'What you pay for': 'За що платиш', 'What expires': 'Що закінчується', 'Choose another service': 'Обрати інший сервіс', 'When you pay': 'Коли платиш', 'When it expires': 'Коли закінчується', 'Price': 'Ціна', 'More details': 'Більше деталей', 'Cancel link added': 'Посилання для скасування додано', 'Cancel link': 'Посилання для скасування', 'Cancel link and a note, optional': 'Посилання для скасування й нотатка — за бажанням',
     'Welcome,': 'Вітаємо,', 'Search by name or note': 'Пошук за назвою чи нотаткою',
     'Notifications are blocked for this site. To get reminders here, allow them in your browser’s site settings — the icon to the left of the address. You can still save — it will show on your dashboard.': 'Сповіщення для сайту заблоковані. Щоб отримувати нагадування тут, дозволь їх у налаштуваннях сайту — значок ліворуч від адреси. Зберегти все одно можна — нагадування буде на головній.',
 
@@ -214,7 +214,15 @@
     [/^Still worth (.+?)( a week| a month| a year)?\?$/, (m) => `Ще варте ${m[1]}${m[2] ? ' ' + tr(m[2].trim()) : ''}?`],
     // counts
     [/^(\d+) days?$/, (m) => pl(m[1], 'day')],
-    [/^(\d+) days before$/, (m) => `за ${pl(m[1], 'day')}`],
+    [/^(\d+) days? before$/, (m) => `за ${pl(m[1], 'day')}`],
+    // amount with its period: $229.00 / month (≈ ₴10,353.96)
+    [/^(.+?) \/ (week|month|year)( \(≈ .+\))?$/, (m) => `${m[1]} / ${({ week: 'тиж.', month: 'міс.', year: 'рік' })[m[2]]}${m[3] || ''}`],
+    [/^(.+) — official site$/, (m) => `${m[1]} — офіційний сайт`],
+    [/^We’ll email you on (.+):$/, (m) => `Напишемо ${m[1]} на адресу:`],
+    [/^Log in with Google or your email account and we’ll email you on (.+)\.$/, (m) => `Увійди через Google або email — і ми напишемо тобі ${m[1]}.`],
+    [/^Notifications are on, so we’ll remind you in this browser on (.+?)( — even if the app is closed)?\.$/, (m) => `Сповіщення увімкнено, тож нагадаємо тобі в цьому браузері ${m[1]}${m[2] ? ' — навіть якщо застосунок закрито' : ''}.`],
+    [/^To get this reminder on (.+), allow them in your browser’s site settings — the icon to the left of the address\.$/, (m) => `Щоб отримати це нагадування ${m[1]}, дозволь сповіщення в налаштуваннях сайту — значок ліворуч від адреси.`],
+    [/^You already have (.+)\. Add it again only for a separate account or plan\.$/, (m) => `У тебе вже є ${m[1]}. Додавай ще раз, лише якщо це окремий акаунт чи тариф.`],
     [/^\((\d+) days before\)$/, (m) => `(за ${pl(m[1], 'day')})`],
     [/^In (\d+) days?$/, (m) => `Через ${pl(m[1], 'day')}`],
     [/^in (\d+) days?$/, (m) => `через ${pl(m[1], 'day')}`],

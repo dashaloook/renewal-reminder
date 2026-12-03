@@ -583,3 +583,34 @@ def test_plan_and_free_trial_are_saved_and_shown(page: Page, base_url, errors):
     drawer = page.get_by_role("dialog", name="YouTube Premium")
     expect(drawer).to_contain_text("Trial ends")
     expect(drawer).to_contain_text("After the trial")
+
+
+def test_apple_music_is_a_popular_service_with_plans(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/new")
+    chip = page.locator(".chip", has_text="Apple Music")
+    expect(chip).to_have_count(1)                                             # among the Quick start chips
+    chip.click()
+    expect(page.locator(".svc-head .brand-logo img")).to_have_attribute("src", "logos/applemusic.svg")
+    plans = page.get_by_role("radiogroup", name="Apple Music plan")
+    for p in ("Individual", "Family", "Student"):
+        expect(plans.get_by_role("radio", name=re.compile(p))).to_be_visible()
+    expect(page.locator("#f-amount")).to_have_value("10.99")
+
+
+def test_search_finds_services_by_company_and_links_their_site(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/reminders")
+    page.locator("#ls").fill("apple")
+    sug = page.get_by_role("listbox", name="Suggestions")
+    expect(sug.get_by_role("option", name=re.compile("iCloud"))).to_have_count(1)          # your iCloud+ reminder: Apple's
+    expect(sug.get_by_role("option", name=re.compile("Add Apple Music"))).to_have_count(1)
+    link = sug.get_by_role("option", name=re.compile("Add Apple Music")).locator("a.lb-site")
+    expect(link).to_have_attribute("href", "https://www.apple.com/apple-music/")
+    expect(link).to_have_attribute("target", "_blank")
+    page.locator("#ls").fill("епл")                                                         # Ukrainian spelling
+    expect(sug.get_by_role("option", name=re.compile("Add Apple TV"))).to_have_count(1)
+    page.goto(base_url + "/#/new")                                                          # the form's service search too
+    page.locator("#tpl").fill("google")
+    names = page.locator("#tpl-list .option b").all_inner_texts()
+    assert "Google One" in names and "YouTube Premium" in names, names
