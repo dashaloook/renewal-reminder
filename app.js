@@ -19,9 +19,9 @@ const notifCopy = (r, followUp) => {
   const n = R.daysUntil(r.date); const name = r.name;
   if (followUp) return { title: L.t(`Time to decide on ${name}`), body: L.t('You asked us to remind you today. It only takes a moment.') };
   const when = n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
-  if (r.trial) { const perT = { weekly: ' a week', monthly: ' a month', yearly: ' a year' }[r.cycle] || ''; return { title: L.t(`${name}: free trial ends ${when}`), body: `${Number(r.amount) > 0 ? L.t(`Then it’s ${rMoney(r)}${perT}.`) + ' ' : ''}${L.t('Don’t need it? Cancel before the trial ends.')}` }; }
+  if (r.trial) { const perT = { weekly: ' a week', monthly: ' a month', quarterly: ' a quarter', yearly: ' a year' }[r.cycle] || ''; return { title: L.t(`${name}: free trial ends ${when}`), body: `${Number(r.amount) > 0 ? L.t(`Then it’s ${rMoney(r)}${perT}.`) + ' ' : ''}${L.t('Don’t need it? Cancel before the trial ends.')}` }; }
   if (r.category === 'document') return { title: L.t(`${name} expires ${when}`), body: L.t(n <= 0 ? 'Check what you need to renew it.' : 'Start renewing it now, so it doesn’t run out.') };
-  const per = { weekly: ' a week', monthly: ' a month', yearly: ' a year' }[r.cycle] || '';
+  const per = { weekly: ' a week', monthly: ' a month', quarterly: ' a quarter', yearly: ' a year' }[r.cycle] || '';
   const ask = Number(r.amount) > 0 ? `Still worth ${rMoney(r)}${per}?` : 'Still need it?';
   return { title: L.t(`${name} renews ${when}`), body: `${L.t(ask)} ${L.t(n <= 0 ? 'Decide before you’re charged.' : n === 1 ? 'Decide before tomorrow’s charge.' : 'Take a moment to decide.')}` };
 };
@@ -956,7 +956,7 @@ function DecideLater({ r, ctx, onClose }) {
     if (!passed) return r.date;
     if (r.cycle === 'one-time') return null;
     let d = R.parse(r.date); const a = d.getDate(); let g = 0;
-    while (R.daysUntil(R.iso(d)) < 1 && g++ < 400) d = r.cycle === 'weekly' ? R.addDays(d, 7) : R.addMonths(d, r.cycle === 'yearly' ? 12 : 1, a);
+    while (R.daysUntil(R.iso(d)) < 1 && g++ < 400) d = r.cycle === 'weekly' ? R.addDays(d, 7) : R.addMonths(d, r.cycle === 'yearly' ? 12 : r.cycle === 'quarterly' ? 3 : 1, a);
     return R.iso(d);
   })();
   const charge = nextCharge || R.iso(R.addDays(R.today(), 30)); const n = R.daysUntil(charge);

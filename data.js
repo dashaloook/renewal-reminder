@@ -26,6 +26,7 @@
   const CYCLES = [
     { id: 'weekly', label: 'Weekly', per: 'week' },
     { id: 'monthly', label: 'Monthly', per: 'month' },
+    { id: 'quarterly', label: 'Quarterly', per: 'quarter' },
     { id: 'yearly', label: 'Yearly', per: 'year' },
     { id: 'one-time', label: 'One-time', per: '' },
   ];
@@ -174,7 +175,7 @@
   }
 
   // ---------- analytics (all derived from the reminder list) ----------
-  const step = (d, cycle, anchorDay) => cycle === 'weekly' ? addDays(d, 7) : cycle === 'monthly' ? addMonths(d, 1, anchorDay) : cycle === 'yearly' ? addMonths(d, 12, anchorDay) : null;
+  const step = (d, cycle, anchorDay) => cycle === 'weekly' ? addDays(d, 7) : cycle === 'monthly' ? addMonths(d, 1, anchorDay) : cycle === 'quarterly' ? addMonths(d, 3, anchorDay) : cycle === 'yearly' ? addMonths(d, 12, anchorDay) : null;
   function occurrences(r, from, to) {
     const out = []; if (!r.amount || r.status === 'cancelled') return out;
     let d = parse(r.date); const anchor = d.getDate(); let guard = 0;
@@ -183,7 +184,7 @@
   }
   const isActive = (r) => r.status !== 'cancelled';
   // own = in the reminder's own currency; otherwise in the main currency.
-  const monthlyEq = (r, own) => { if (!isActive(r)) return 0; const a = own ? Number(r.amount) || 0 : inMain(r); return r.cycle === 'weekly' ? a * 52 / 12 : r.cycle === 'monthly' ? a : r.cycle === 'yearly' ? a / 12 : 0; };
+  const monthlyEq = (r, own) => { if (!isActive(r)) return 0; const a = own ? Number(r.amount) || 0 : inMain(r); return r.cycle === 'weekly' ? a * 52 / 12 : r.cycle === 'monthly' ? a : r.cycle === 'quarterly' ? a / 3 : r.cycle === 'yearly' ? a / 12 : 0; };
   const yearly = (r) => {
     if (!isActive(r)) return 0;
     if (r.cycle === 'one-time') { const n = daysUntil(r.date); return n >= 0 && n <= 365 ? inMain(r) : 0; }
