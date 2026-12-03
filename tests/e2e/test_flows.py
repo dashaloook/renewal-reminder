@@ -64,8 +64,12 @@ def row(page: Page, name):
 def find(page: Page, name):
     """Switch to the list view (the calendar shows one month) and search."""
     page.goto(page.url.split("#")[0] + "#/reminders")
-    page.get_by_role("radio", name="List view").click()
-    page.get_by_placeholder(re.compile("Search", re.I)).first.fill(name)
+    search = page.get_by_placeholder(re.compile("Search", re.I)).first
+    search.fill("")                                   # a search left open from before covers the view switcher
+    page.keyboard.press("Escape")
+    page.locator("h1").first.click()
+    page.get_by_role("radiogroup", name="View").get_by_role("radio", name="Month").click()
+    search.fill(name)
     return row(page, name)
 
 
@@ -222,7 +226,7 @@ def test_phone_width_has_no_sideways_scroll(page: Page, base_url, errors):
         expect(page.locator(".skel, [aria-busy=true]")).to_have_count(0)
         check("#" + route)
     page.goto(base_url + "/#/reminders")
-    page.get_by_role("radio", name="List view").click()
+    page.get_by_role("radio", name="Month", exact=True).click()
     check("list view")
     search = page.locator("#ls").bounding_box()
     assert search["height"] < 60, "search box should not stretch into a tall empty block"
@@ -337,7 +341,7 @@ def test_famous_services_show_their_logo(page: Page, base_url, errors):
     expect(page.locator(".onb3-svc", has_text="Disney+")).to_have_count(0)   # not available in Ukraine
     start_demo(page, base_url)
     page.goto(base_url + "/#/reminders")
-    page.get_by_role("radio", name="List view").click()
+    page.get_by_role("radio", name="Month", exact=True).click()
     expect(page.locator(".rrow", has_text="Netflix").locator(".brand-logo img")).to_have_attribute("src", "logos/netflix.svg")
     expect(page.locator(".rrow", has_text="Gym membership").locator(".topic-logo svg")).to_have_count(1)  # dumbbell icon
 
@@ -476,7 +480,7 @@ def test_ukrainian_by_default_and_switch_to_english(page: Page, base_url, errors
     expect(page.get_by_role("heading", name=re.compile("^(Доброго ранку|Добрий день|Добрий вечір)"))).to_be_visible()
     expect(page.get_by_text("Netflix").first).to_be_visible()                                # brand names stay as they are
     page.goto(base_url + "/#/reminders")
-    page.get_by_role("radio", name="Список").click()
+    page.get_by_role("radiogroup", name="Вигляд").get_by_role("radio", name="Місяць").click()
     expect(page.locator(".rrow", has_text="Абонемент у спортзал")).to_contain_text("Через 26 днів")
     assert page.evaluate("[...RR_MISSES].filter(s => !/@|\\.(com|net|tv)$/.test(s))") == []   # nothing left untranslated
 
@@ -682,7 +686,7 @@ def test_documents_can_have_a_fee_and_duplicates_are_named_briefly(page: Page, b
 def test_list_view_shows_one_month_with_arrows(page: Page, base_url, errors):
     start_demo(page, base_url)
     page.goto(base_url + "/#/reminders")
-    page.get_by_role("radio", name="List view").click()
+    page.get_by_role("radio", name="Month", exact=True).click()
     title = page.locator("#ml-h")
     now = dt.date.today()
     expect(title).to_contain_text(str(now.year))
@@ -748,3 +752,26 @@ def test_after_editing_the_list_opens_on_today(page: Page, base_url, errors):
     expect(page).to_have_url(re.compile(r"#/reminders$"))
     today = dt.date.today()
     expect(page.locator(".cal-title").first).to_contain_text(today.strftime("%B"))   # this month, not the edited date's
+
+
+def test_all_view_and_month_counts(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/reminders")
+    chips = page.get_by_role("group", name="Category")
+    count = lambda: int(chips.get_by_role("button", name=re.compile("^Documents · ")).inner_text().split("·")[1])
+    in_month = count()                                                          # documents due this month
+    page.get_by_role("radiogroup", name="View").get_by_role("radio", name="All").click()
+    expect(page.locator("#al-h")).to_have_text("All reminders")
+    rows = page.locator(".rrow").count()
+    expect(page.locator(".month-bar")).to_contain_text(f"{rows} reminders")    # every reminder, not just this month
+    expect(page.locator(".month-bar")).to_contain_text("/ month")
+    assert count() >= in_month
+    chips.get_by_role("button", name=re.compile("^Documents · ")).click()
+    expect(page.locator(".rrow")).to_have_count(count())                       # the chip number matches what's shown
+
+
+def test_day_heading_says_today(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/reminders")
+    page.locator(f'[data-day="{iso(0)}"]').click()
+    expect(page.locator("#day-h")).to_contain_text(re.compile(r"^Today, "))
