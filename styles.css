@@ -821,3 +821,9 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 .month-bar{padding:16px 20px}
 .month-bar .cal-title{margin:0}
 @media (max-width:480px){.month-bar{padding:12px 16px}}
+
+/* Custom billing interval: Every [4] [weeks] */
+.custom-cycle{gap:10px;align-items:center;margin-top:10px}
+.custom-cycle #cy-n{width:84px;text-align:center}
+.custom-cycle select{width:auto;min-width:140px}
+.field .seg.cycle-seg button{padding-left:8px;padding-right:8px}

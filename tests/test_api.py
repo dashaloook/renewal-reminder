@@ -137,6 +137,16 @@ class DailyJobTests(unittest.TestCase):
         self.assertIsNone(err)
         self.assertIn("₴2,400.00 / кв.", s.build_email(r)[1])
 
+    def test_custom_interval_every_4_weeks(self):
+        self.assertEqual(d.next_date(R(date="2026-11-01", cycle="every:4:week"), self.T), dt.date(2026, 11, 29))   # Nov 1 → 29
+        self.assertEqual(d.next_date(R(date="2026-11-20", cycle="every:10:day"), self.T), dt.date(2026, 11, 30))
+        self.assertEqual(d.notif_copy({"name": "Gym", "amount": 40, "cycle": "every:4:week"}, 3)[1], "Still worth $40.00 every 4 weeks? Take a moment to decide.")
+        self.assertEqual(d.notif_copy({"name": "Gym", "amount": 40, "cycle": "every:2:month", "lang": "uk"}, 3)[1], "Ще варте $40.00 кожні 2 місяці? Хвилинка — і вирішено.")
+        r, err = s._validate({"reminder": {"name": "Gym", "date": "2026-12-03", "amount": 900, "cycle": "every:4:week", "currency": "UAH", "lang": "uk"}})
+        self.assertIsNone(err)
+        self.assertIn("₴900.00 / 4 тиж.", s.build_email(r)[1])
+        self.assertEqual(s._validate({"reminder": {"name": "G", "date": "2026-12-03", "cycle": "every:0:week"}})[1], "Unknown billing cycle.")
+
     def test_dry_run_and_only(self):
         out, sent, _ = self.run_job([("a", [R()], [])], dry=True)
         self.assertEqual((out["would_send"], sent), (1, []))

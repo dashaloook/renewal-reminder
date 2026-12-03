@@ -710,3 +710,29 @@ def test_free_internet_search_suggests_real_services(page: Page, base_url, error
     page.goto(base_url + "/#/reminders")                                       # the main search offers it too
     page.locator("#ls").fill("Mobbin Madrid")
     expect(page.get_by_role("button", name="Add Mobbin")).to_be_visible()
+
+
+def test_custom_interval_every_4_weeks(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/new")
+    page.locator(".chip", has_text="Enter manually").click()
+    page.locator("#f-name").fill("QA Every 4 weeks")
+    page.get_by_role("radiogroup", name="Billing cycle").get_by_role("radio", name="Custom").click()
+    group = page.get_by_role("group", name="Custom interval")
+    expect(group.get_by_label("How many")).to_have_value("4")
+    expect(group.get_by_label("Unit")).to_have_value("week")
+    group.get_by_label("How many").fill("6")
+    page.locator("#f-amount").fill("30")
+    pick_date(page, "f-date", iso(5))
+    page.get_by_role("button", name="Save reminder").click()
+    page.get_by_role("dialog", name=re.compile("Added")).get_by_role("button", name="Go to my list").click()
+    expect(find(page, "QA Every 4 weeks")).to_contain_text("Every 6 weeks")
+    assert page.evaluate("Math.round(RR.monthlyEq({ amount: 30, cycle: 'every:6:week', status: 'active', currency: 'USD' }, true) * 100)") == round(30 * 52 / 12 / 6 * 100)
+
+
+def test_dashboard_view_all_opens_the_all_tab(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/dashboard")
+    page.locator("a.ud-all").click()
+    expect(page).to_have_url(re.compile(r"#/reminders$"))
+    expect(page.get_by_role("radiogroup", name="Status").get_by_role("radio", name="All")).to_have_attribute("aria-checked", "true")
