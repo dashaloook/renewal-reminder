@@ -1347,8 +1347,8 @@ function ListScreen({ ctx }) {
   const all = ctx.state.reminders;
   const counts = { unfinished: all.filter((r) => r.status === 'unfinished').length, next30: all.filter((r) => r.status !== 'cancelled' && R.daysUntil(r.date) >= 0 && R.daysUntil(r.date) <= 30).length, cancelled: all.filter((r) => r.status === 'cancelled').length };
   const hit = (r, k) => (r.name + ' ' + (r.note || '')).toLowerCase().includes(k) || (tplFor(r) ? R.tplRank(tplFor(r), k) < 9 : false);
-  let items = all.filter((r) => (catF === 'all' || r.category === catF) && (!q.trim() || hit(r, q.trim().toLowerCase())) &&
-    (status === 'all' || (status === 'unfinished' && r.status === 'unfinished') || (status === 'cancelled' && r.status === 'cancelled') || (status === 'next30' && r.status !== 'cancelled' && R.daysUntil(r.date) >= 0 && R.daysUntil(r.date) <= 30)));
+  const statusOk = (r) => status === 'all' || (status === 'unfinished' && r.status === 'unfinished') || (status === 'cancelled' && r.status === 'cancelled') || (status === 'next30' && r.status !== 'cancelled' && R.daysUntil(r.date) >= 0 && R.daysUntil(r.date) <= 30);
+  let items = all.filter((r) => (catF === 'all' || r.category === catF) && (!q.trim() || hit(r, q.trim().toLowerCase())) && statusOk(r));
   const term = q.trim().toLowerCase(); const searching = !!term;
   // best matches first: name starts with it, then a word in the name does, then anywhere, then the note
   const rank = (r) => { const n = r.name.toLowerCase(); return n.startsWith(term) ? 0 : n.split(/[\s\-+]+/).some((w) => w.startsWith(term)) ? 1 : n.includes(term) ? 2 : 3; };
@@ -1380,6 +1380,16 @@ function ListScreen({ ctx }) {
   const monthDue = live(inMonth); const monthSum = monthDue.reduce((s, o) => s + R.inMain(o.r), 0);
   // List view: this month's charges (recurring ones on each of their dates), in the chosen order.
   const monthRows = (sort === 'date' ? inMonth : [...inMonth].sort((a, b) => items.indexOf(a.r) - items.indexOf(b.r))).map((o) => ({ ...o.r, date: o.iso }));
+  // Category chips count what the current view shows: this month in the calendar and month list, everything in All or a search.
+  const catCount = (c) => { const pool = all.filter((r) => r.category === c && statusOk(r) && (!term || hit(r, term)));
+    return view === 'all' || searching ? pool.length : pool.filter((r) => occOf(r, month, mEnd).length).length; };
+  // All: every reminder at once, by category, with what it costs a month and a year (Orbit, Monzo, Rocket Money).
+  const perMonthOf = (rs) => rs.reduce((t, r) => t + R.monthlyEq(r), 0);
+  const allGroups = R.CATEGORIES.map((c) => [c, items.filter((r) => r.category === c.id)]).filter(([, rs]) => rs.length);
+  const allMonth = perMonthOf(items); const allYear = items.reduce((t, r) => t + R.yearly(r), 0);
+  const allView = html`<section class="card month-bar" aria-labelledby="al-h"><div class="col cal-name"><h2 class="h2 cal-title" id="al-h">${catF === 'all' ? 'All reminders' : cat(catF).label}</h2>
+      <span class="c2 small">${`${items.length} ${items.length === 1 ? 'reminder' : 'reminders'}`}${allMonth ? html` · <b>${money(allMonth)}</b>${' / month · '}<b>${money(allYear)}</b>${' / year'}` : ''}</span></div></section>
+    ${allGroups.map(([c, rs]) => html`<section class="card list-card" aria-label=${c.label} key=${c.id}><div class="group-h">${c.label}<span class="c3" style=${{ fontWeight: 400 }}>${rs.length}</span><span class="grow"></span>${perMonthOf(rs) > 0 && html`<span class="c2 small" style=${{ fontWeight: 400 }}>${money(perMonthOf(rs))}${' / month'}</span>`}</div>${rs.map((r) => html`<${Row} r=${r} ctx=${ctx} key=${r.id} />`)}</section>`)}`;
   const dayItems = byDay[sel] || []; const rest = inMonth.filter((o) => o.iso !== sel);
   const nextAfter = (iso) => { const from = R.addDays(R.parse(iso), 1); const to = R.addMonths(from, 13); return items.flatMap((r) => occOf(r, from, to).map((d) => ({ r, iso: R.iso(d) }))).sort((a, b) => a.iso.localeCompare(b.iso))[0]; };
   const focusDay = (iso) => setTimeout(() => { const el = document.querySelector(`[data-day="${iso}"]`); if (el) el.focus(); }, 0);
@@ -1429,7 +1439,7 @@ function ListScreen({ ctx }) {
       <p class="small c3 cal-hint">Arrow keys move between days · Page Up / Page Down change month · Enter opens a reminder below</p>
     </section>
     <section class="card list-card" aria-labelledby="day-h">
-      <div class="group-h"><span id="day-h">${L.date(selD, { weekday: 'long', day: 'numeric', month: 'long' })}${sel === todayIso ? ' · Today' : ''}</span><span class="c3" style=${{ fontWeight: 400 }}>${dueLine(dayItems)}</span></div>
+      <div class="group-h"><span id="day-h">${sel === todayIso ? `${L.t('Today')}, ` : ''}${L.date(selD, { weekday: 'long', day: 'numeric', month: 'long' })}</span><span class="c3" style=${{ fontWeight: 400 }}>${dueLine(dayItems)}</span></div>
       ${dayItems.length ? dayItems.map((o) => html`<${Row} r=${{ ...o.r, date: o.iso }} ctx=${ctx} isNew=${o.r.id === newId} key=${o.r.id + o.iso} />`)
       : html`<div class="day-empty"><span class="c2">Nothing is due on this day.</span>${nx && html`<button class="link" onClick=${() => pick(nx.iso, true)}>Next: ${nx.r.name} · ${fmt(nx.iso)}<${Icon} n="arrow-right" c="xs" /></button>`}</div>`}
     </section>
@@ -1452,14 +1462,15 @@ function ListScreen({ ctx }) {
           </div>`}</div>
         <div class="seg scroll-x" role="radiogroup" aria-label="Status">${[['all', 'All'], ['unfinished', `Unfinished · ${counts.unfinished}`], ['next30', `Next 30 days · ${counts.next30}`], ['cancelled', `Cancelled · ${counts.cancelled}`]].map(([id, l]) => html`<button role="radio" aria-checked=${status === id} onClick=${() => setStatus(id)} style=${{ whiteSpace: 'nowrap' }}>${l}</button>`)}</div>
         ${view === 'list' && html`<label class="row c2" style=${{ gap: 6 }}><span class="small">Sort</span><select class="input" style=${{ height: 44, width: 'auto' }} value=${sort} onChange=${(e) => setSort(e.target.value)}><option value="date">Date</option><option value="amount">Amount</option><option value="name">Name</option></select></label>`}
-        ${all.length > 0 && html`<div class="seg view-seg" role="radiogroup" aria-label="View">${[['calendar', 'Calendar view', 'calendar'], ['list', 'List view', 'list']].map(([id, l, ic]) => html`<button role="radio" aria-checked=${view === id} aria-label=${l} title=${l} onClick=${() => setView(id)}><${Icon} n=${ic} c="s" /></button>`)}</div>`}
+        ${all.length > 0 && html`<div class="seg view-seg" role="radiogroup" aria-label="View">${[['calendar', 'Calendar', 'calendar'], ['list', 'Month', 'list'], ['all', 'All', 'dashboard']].map(([id, l, ic]) => html`<button role="radio" aria-checked=${view === id} onClick=${() => setView(id)}><${Icon} n=${ic} c="s" /><span class="vs-l">${l}</span></button>`)}</div>`}
       </div>
-      <div class="row scroll-x" role="group" aria-label="Category">${[['all', 'All categories'], ...R.CATEGORIES.map((c) => [c.id, `${c.label} · ${all.filter((r) => r.category === c.id).length}`])].map(([id, l]) => html`<button class="chip" aria-pressed=${catF === id} onClick=${() => setCatF(id)}>${catF === id && html`<${Icon} n="check" c="s" />`}${l}</button>`)}</div>
+      <div class="row scroll-x" role="group" aria-label="Category">${[['all', 'All categories'], ...R.CATEGORIES.map((c) => [c.id, `${c.label} · ${catCount(c.id)}`])].map(([id, l]) => html`<button class="chip" aria-pressed=${catF === id} onClick=${() => setCatF(id)}>${catF === id && html`<${Icon} n="check" c="s" />`}${l}</button>`)}</div>
     </div>
     ${searching && items.length > 0 && html`<div class="row search-head" role="status"><b>${`${items.length} result${items.length === 1 ? '' : 's'} for “${q.trim()}”`}</b><span class="grow"></span><button type="button" class="link" onClick=${() => setQ('')}>Clear search</button></div>`}
     ${!items.length ? html`<div class="card empty"><span class="ic t-neutral"><${Icon} n="search" /></span><h2 class="h2">Nothing found</h2><p class="c2" style=${{ margin: 0 }}>${q ? `No reminders match “${q.trim()}”. ` : 'No reminders match these filters. '}${newTpls.length ? 'Not added yet?' : webTop ? 'Found it on the internet:' : searching && lookReady ? 'Not in our list? Look it up online.' : 'Try another name, or reset filters.'}</p>
         <div class="row wrap" style=${{ justifyContent: 'center' }}>${newTpls.slice(0, 1).map((t) => html`<${Btn} icon="plus" onClick=${() => { try { sessionStorage.setItem('rr-tpl', t.name); } catch (e) { /* ok */ } go('new'); }}>Add ${t.name}<//>${t.site && html`<a class="btn ghost" href=${t.site} target="_blank" rel="noopener">${hostOf(t.site)}<${Icon} n="external" c="s" /></a>`}`)}${!newTpls.length && webTop && html`<${Btn} icon="plus" onClick=${() => addWeb(webTop)}>${`Add ${webTop.name}`}<//><a class="btn ghost" href=${webTop.site} target="_blank" rel="noopener">${hostOf(webTop.site)}<${Icon} n="external" c="s" /></a>`}${lookReady && searching && !newTpls.length && term.length >= 2 && html`<${Btn} icon="search" onClick=${() => { try { sessionStorage.setItem('rr-lookup', q.trim()); } catch (e) { /* ok */ } go('new'); }}>${`Look up “${q.trim()}” online`}<//>`}<${Btn} v="secondary" icon="reset" onClick=${resetF}>${searching ? 'Clear search' : 'Reset filters'}<//></div></div>`
     : view === 'calendar' && !searching ? calendar
+    : view === 'all' && !searching ? allView
     : searching ? groups.map(([g, rs]) => html`<section class="card list-card" aria-label=${g} key=${g}><div class="group-h">${g}<span class="c3" style=${{ fontWeight: 400 }}>${rs.length}</span></div>${rs.map((r) => html`<${Row} r=${r} ctx=${ctx} key=${r.id} />`)}</section>`)
     : html`<section class="card month-bar" aria-labelledby="ml-h">${monthHead('ml-h')}</section>
       ${monthRows.length ? html`<section class="card list-card" aria-label=${L.date(month, { month: 'long', year: 'numeric' })}>${monthRows.map((r) => html`<${Row} r=${r} ctx=${ctx} key=${r.id + r.date} />`)}</section>`

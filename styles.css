@@ -827,3 +827,7 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 .custom-cycle #cy-n{width:84px;text-align:center}
 .custom-cycle select{width:auto;min-width:140px}
 .field .seg.cycle-seg button{padding-left:8px;padding-right:8px}
+
+/* View switcher: Calendar · Month · All. Icons + words on wide screens; icons only on phones (words stay for screen readers) */
+.view-seg button{display:inline-flex;align-items:center;gap:6px}
+@media (max-width:600px){.view-seg .vs-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}}
