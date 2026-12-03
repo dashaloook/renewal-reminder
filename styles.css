@@ -809,3 +809,10 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 .lb-site .icon{width:12px;height:12px}
 .lb-site:hover{text-decoration:underline}
 #ls-sug{min-width:min(360px,calc(100vw - 32px))}
+
+/* Looking a service up online: the ask under the search and the result card */
+.lookup-ask{gap:8px;align-items:center}
+.lookup-ask .link{display:inline-flex;align-items:center;gap:4px}
+.lookup-card{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--brand-subtle);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-s);animation:rr-up .2s var(--ease-out)}
+.lookup-plans{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:14px}
+.empty picture{display:contents}

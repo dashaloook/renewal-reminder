@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/lookup_service.py": { "maxDuration": 60 }
+  },
   "crons": [
     { "path": "/api/daily_reminders", "schedule": "0 6 * * *" }
   ],
