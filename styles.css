@@ -879,3 +879,13 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 .cal-dots{gap:2px;align-items:center}
 .cal-dots .logo.xs{width:16px;height:16px}
 @media (max-width:480px){.cal-dots .logo.xs{width:14px;height:14px;font-size:8px}}
+
+/* Calendar chips: neutral (the logo says what it is); colour only means something —
+   red tint = close or overdue, lavender = decision postponed, struck through = cancelled */
+.cal-chip{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:2px 6px 2px 3px;border-radius:999px;box-shadow:0 1px 1px rgba(22,19,43,.04)}
+.cal-chip.urgent{background:var(--danger-subtle);border-color:transparent}
+.cal-chip.urgent>.icon{color:var(--danger)}
+.cal-chip.waiting{background:var(--brand-subtle);border-color:transparent}
+.cal-chip.waiting>.icon{color:var(--brand)}
+.cal-chip.off{background:var(--muted);border-color:transparent}
+.cal-chip .logo.xs{box-shadow:none}
