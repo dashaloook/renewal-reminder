@@ -23,10 +23,10 @@
 
   // Profile fields live in users/{uid}; each reminder is its own record in users/{uid}/reminders/{id}.
   const FIELDS = ['stats', 'onboarded', 'notif', 'bannerDismissed', 'currency', 'lang'];
-  const R_FIELDS = ['id', 'name', 'category', 'amount', 'cycle', 'date', 'remind', 'channel', 'link', 'note', 'status', 'reason', 'followUp', 'tone', 'history', 'emailedOn', 'currency', 'plan', 'trial'];
+  const R_FIELDS = ['id', 'name', 'category', 'amount', 'cycle', 'date', 'remind', 'channel', 'link', 'note', 'status', 'reason', 'followUp', 'tone', 'history', 'emailedOn', 'currency', 'plan', 'trial', 'since'];
   // plan and trial are stored only when they say something (a plan name, an active trial), so ordinary reminders
   // never depend on them and keep saving even under older database rules.
-  const pickR = (r) => clean(R_FIELDS.reduce((o, k) => (r[k] === undefined || (k === 'plan' && !r[k]) || (k === 'trial' && r[k] !== true) ? o : { ...o, [k]: r[k] }), {}));
+  const pickR = (r) => clean(R_FIELDS.reduce((o, k) => (r[k] === undefined || ((k === 'plan' || k === 'since') && !r[k]) || (k === 'trial' && r[k] !== true) ? o : { ...o, [k]: r[k] }), {}));
   const sameR = (a, b) => JSON.stringify(pickR(a)) === JSON.stringify(pickR(b));
   const validId = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(id);
   const pick = (s) => FIELDS.reduce((o, k) => (s[k] !== undefined ? { ...o, [k]: s[k] } : o), {});

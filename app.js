@@ -152,11 +152,39 @@ const TOPIC_COLOR = { tv: '#C2255C', dumbbell: '#E8590C', wifi: '#1971C2', dropl
   'id-card': '#7048E8', passport: '#364FC7', 'heart-pulse': '#E03131', house: '#2B8A3E', receipt: '#087F5B', 'shield-plain': '#1864AB', 'credit-card': '#3B5BDB', 'file-text': '#495057' };
 const CAT_ICON = { payment: 'credit-card', insurance: 'shield-plain', document: 'file-text', household: 'house' };
 const topicOf = (r) => { const n = String(r.name || '').toLowerCase(); const t = TOPICS.find(([re]) => re.test(n)); return t ? t[1] : CAT_ICON[r.category] || null; };
-const Logo = ({ r, size = '' }) => { const b = brandOf(r.name); const web = b ? null : (r.logo || (tplFor(r) || {}).logo); const ic = b || web ? null : topicOf(r);
+const nameTopic = (r) => { const n = String(r.name || '').toLowerCase(); const t = TOPICS.find(([re]) => re.test(n)); return t ? t[1] : null; };
+// Logos from the internet that look the same on every device (not only where the service was added):
+// the known service's site, the reminder's own link, or a free lookup by the exact name (remembered on the device).
+const LOGO_KEY = 'rr-logos'; let logoSites = {}; try { logoSites = JSON.parse(localStorage.getItem(LOGO_KEY) || '{}') || {}; } catch (e) { /* ok */ }
+const logoAsked = new Set(); const logoSubs = new Set();
+const normName = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9а-яіїєґ]+/g, '');
+const askLogo = (name) => {
+  const k = normName(name); if (k.length < 3 || k in logoSites || logoAsked.has(k) || !window.RRApi || !window.RRApi.searchServices) return;
+  logoAsked.add(k);
+  window.RRApi.searchServices(String(name).trim()).then((items) => {
+    if (!items.length) return; // nothing came back (maybe offline): ask again next time
+    const hit = items.find((w) => normName(w.name) === k); logoSites[k] = hit ? hit.site : '';
+    try { localStorage.setItem(LOGO_KEY, JSON.stringify(logoSites)); } catch (e) { /* ok */ }
+    logoSubs.forEach((f) => f());
+  });
+};
+const webLogo = (r) => {
+  const t = tplFor(r) || {}; if (r.logo || t.logo) return r.logo || t.logo; if (t.site) return favicon(t.site);
+  if (nameTopic(r)) return null;                                     // gym, taxes, internet…: the meaning icon says more
+  if (r.link && hostOf(normUrl(r.link) || '')) return favicon(normUrl(r.link));
+  const k = normName(r.name); if (logoSites[k]) return favicon(logoSites[k]);
+  if (!(k in logoSites)) askLogo(r.name);
+  return null;
+};
+function Logo({ r, size = '' }) {
+  const [, redraw] = useState(0);
+  useEffect(() => { const f = () => redraw((x) => x + 1); logoSubs.add(f); return () => { logoSubs.delete(f); }; }, []);
+  const b = brandOf(r.name); const web = b ? null : webLogo(r); const ic = b || web ? null : topicOf(r);
   return web ? html`<span class=${`logo ${size} brand-logo`} aria-hidden="true"><img src=${web} alt="" width="24" height="24" loading="lazy" referrerpolicy="no-referrer" /></span>`
     : b ? html`<span class=${`logo ${size} brand-logo`} aria-hidden="true"><img src=${`logos/${b}.svg`} alt="" width="24" height="24" loading="lazy" /></span>`
     : ic ? html`<span class=${`logo ${size} topic-logo`} style=${{ color: TOPIC_COLOR[ic] || 'var(--brand)' }} aria-hidden="true"><${Icon} n=${ic} /></span>`
-    : html`<span class=${`logo ${size} tone-${r.tone || 'lavender'}`} aria-hidden="true">${(r.name || '?').trim().charAt(0).toUpperCase()}</span>`; };
+    : html`<span class=${`logo ${size} tone-${r.tone || 'lavender'}`} aria-hidden="true">${(r.name || '?').trim().charAt(0).toUpperCase()}</span>`;
+}
 const UrgBadge = ({ r }) => { const n = R.daysUntil(r.date); const t = r.status === 'cancelled' ? 'neutral' : tone(n);
   return html`<span class=${'badge t-' + t}><${Icon} n=${t === 'red' ? 'alert' : 'clock'} />${r.category === 'document' && n >= 0 ? (n === 0 ? 'Expires today' : rel(n)) : rel(n)}</span>`; };
 const StatusBadge = ({ r }) => {
@@ -917,6 +945,8 @@ function Drawer({ r, ctx, onClose }) {
       <dl class="card facts" style=${{ margin: 0 }}>
         <div><dt>${r.trial ? 'After the trial' : 'Amount'}</dt><dd>${amountLine(r)}</dd></div>${r.amount > 0 && r.cycle !== 'one-time' && html`<div><dt>Per year</dt><dd>${money(R.monthlyEq({ ...r, status: 'active' }, true) * 12, R.curOf(r))}</dd></div>`}
         <div><dt>${r.category === 'document' ? 'Expires' : r.trial ? 'Trial ends' : 'Next charge'}</dt><dd>${fmt(r.date, { day: 'numeric', month: 'long', year: 'numeric' })} (${rel(n).toLowerCase()})</dd></div>
+        ${r.since && html`<div><dt>Using since</dt><dd>${(() => { const months = Math.max(0, (R.today() - R.parse(r.since)) / (1000 * 60 * 60 * 24 * 30.44)); const paid = r.amount > 0 && r.cycle !== 'one-time' ? R.monthlyEq({ ...r, status: 'active' }, true) * months : 0;
+          return `${fmt(r.since, { day: 'numeric', month: 'long', year: 'numeric' })}${paid >= 1 ? ` · about ${money(paid, R.curOf(r))} paid so far` : ''}`; })()}</dd></div>`}
         <div><dt>Remind me</dt><dd>${remindTxt(r.remind)} · ${r.channel === 'email' ? 'Email' : 'Browser'}</dd></div>
         ${r.note && r.note.trim() ? html`<div class="note-row"><dt>Note</dt><dd>${r.note.trim()}</dd></div>` : html`<div><dt>Note</dt><dd>—</dd></div>`}</dl>
       ${r.status !== 'cancelled' && (r.channel === 'email' ? html`<div class="col" style=${{ gap: 8 }}><b>Email reminder</b>
@@ -1114,8 +1144,8 @@ function DateField({ id, value, onChange, min, max, className = '', height, desc
 
 function CreateForm({ ctx, editId }) {
   const editing = editId && ctx.state.reminders.find((r) => r.id === editId);
-  const blank = { name: '', category: 'subscription', amount: '', currency: CUR, cycle: 'monthly', date: '', remind: 7, channel: defaultChannel(), note: '', link: '', tone: 'lavender', plan: '', trial: false };
-  const [f, setF] = useState(editing ? { ...editing, currency: R.curOf(editing), amount: editing.amount ? String(editing.amount) : '', plan: editing.plan || '', trial: !!editing.trial } : blank);
+  const blank = { name: '', category: 'subscription', amount: '', currency: CUR, cycle: 'monthly', date: '', remind: 7, channel: defaultChannel(), note: '', link: '', tone: 'lavender', plan: '', trial: false, since: '' };
+  const [f, setF] = useState(editing ? { ...editing, currency: R.curOf(editing), amount: editing.amount ? String(editing.amount) : '', plan: editing.plan || '', trial: !!editing.trial, since: editing.since || '' } : blank);
   const [dirty, setDirty] = useState(false); const [errors, setErrors] = useState({}); const [saving, setSaving] = useState(false); const [done, setDone] = useState(null);
   const [q, setQ] = useState(''); const [open, setOpen] = useState(false); const [hi, setHi] = useState(0); const [tpl, setTpl] = useState(null);
   // Two stages for a new reminder: pick a service (or 'Enter manually'), then its details. Editing opens on the details.
@@ -1180,7 +1210,7 @@ function CreateForm({ ctx, editId }) {
     setSaving(true);
     setTimeout(() => {
       const rec = { ...f, link: normUrl(f.link) || '', id: editing ? editing.id : uid(), name: f.name.trim(), amount: isNaN(amountNum) ? 0 : amountNum, cycle: f.category === 'document' ? 'one-time' : f.cycle,
-        plan: f.category !== 'document' && plans && planIdx >= 0 ? plans[planIdx][0] : '', trial: f.category !== 'document' && !!f.trial,
+        plan: f.category !== 'document' && plans && planIdx >= 0 ? plans[planIdx][0] : '', trial: f.category !== 'document' && !!f.trial, since: f.category !== 'document' && f.since ? f.since : '',
         status: editing ? editing.status : 'active', reason: editing ? editing.reason : '', followUp: editing ? editing.followUp : '', history: editing ? editing.history : [{ type: 'created', date: R.iso(R.today()), text: 'Created' }] };
       ctx.upsert(rec); setSaving(false); setDirty(false);
       ctx.emailIfDueNow(rec);
@@ -1265,6 +1295,8 @@ function CreateForm({ ctx, editId }) {
         ${isCustom && html`<div class="row custom-cycle" role="group" aria-label="Custom interval"><span>Every</span><input class="input" id="cy-n" type="number" inputmode="numeric" min="1" max="99" aria-label="How many" value=${customN}
             onInput=${(e) => { const v = e.target.value; setCustomN(v); const n = parseInt(v, 10); if (n >= 1 && n <= 99) set('cycle', `every:${n}:${span.unit}`); }} onBlur=${() => setCustomN(String(span.n))} />
           <select class="input" aria-label="Unit" value=${span.unit} onChange=${(e) => set('cycle', `every:${span.n}:${e.target.value}`)}>${[['day', 'days'], ['week', 'weeks'], ['month', 'months']].map(([u, l]) => html`<option value=${u}>${l}</option>`)}</select></div>`}</div>
+      <div class="field"><label for="f-since">Using since (optional)</label><${DateField} id="f-since" value=${f.since || ''} max=${R.iso(R.today())} placeholder="When did you start?" onChange=${(v) => set('since', v)} />
+        ${f.since && html`<button type="button" class="link small" style=${{ alignSelf: 'flex-start' }} onClick=${() => set('since', '')}>Clear the date</button>`}</div>
 `}</section>
       ${html`<section class="fsec" aria-labelledby="s-price"><h2 class="fsec-h" id="s-price">${isDoc ? 'Cost' : 'Price'}</h2>
       <div class="field"><label for="f-amount">${trial ? 'Price after the trial (optional)' : isDoc ? 'Fee or payment (optional)' : 'Amount (optional)'}</label><div class="amount-row"><select class="input cur-select" aria-label="Currency" value=${f.currency} onChange=${(e) => setCur(e.target.value)}>${CURRENCIES.map(([c, sym]) => html`<option value=${c} key=${c}>${sym} ${c}</option>`)}</select><div class="input-wrap grow"><span style=${{ position: 'absolute', left: 16, top: 13 }} class="c2 body-l" aria-hidden="true">${curSym(f.currency)}</span><input id="f-amount" inputmode="decimal" class=${'input' + (errors.amount || amountBad ? ' err' : '')} style=${{ paddingLeft: 32 }} placeholder="0.00" value=${f.amount} aria-invalid=${!!(errors.amount || amountBad)} aria-describedby="e-amount" onInput=${(e) => set('amount', e.target.value)} /></div></div>

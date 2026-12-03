@@ -335,9 +335,9 @@ def test_famous_services_show_their_logo(page: Page, base_url, errors):
     page.get_by_role("button", name="Try the demo without signing up").click()
     page.get_by_role("button", name="Let’s find yours").click()
     logos = page.locator(".onb3-svc .brand-logo img")
-    expect(logos).to_have_count(13)                                  # all but the Ukrainian TV services
-    page.wait_for_function("[...document.querySelectorAll('.brand-logo img')].every(i => i.complete && i.naturalWidth > 0)")
-    expect(page.locator(".onb3-svc", has_text="Megogo").locator(".topic-logo svg")).to_have_count(1)  # no free logo: TV icon
+    expect(logos).to_have_count(16)                                  # every service: own logo, or its site's icon
+    page.wait_for_function("[...document.querySelectorAll('.brand-logo img[src^=\"logos/\"]')].every(i => i.complete && i.naturalWidth > 0)")
+    expect(page.locator(".onb3-svc", has_text="Megogo").locator(".brand-logo img")).to_have_attribute("src", re.compile("favicons\\?domain=megogo.net"))
     expect(page.locator(".onb3-svc", has_text="Disney+")).to_have_count(0)   # not available in Ukraine
     start_demo(page, base_url)
     page.goto(base_url + "/#/reminders")
@@ -775,3 +775,21 @@ def test_day_heading_says_today(page: Page, base_url, errors):
     page.goto(base_url + "/#/reminders")
     page.locator(f'[data-day="{iso(0)}"]').click()
     expect(page.locator("#day-h")).to_contain_text(re.compile(r"^Today, "))
+
+
+def test_logo_from_the_internet_and_using_since(page: Page, base_url, errors):
+    found = '{"ok": true, "results": [{"name": "lifecell", "site": "https://lifecell.ua"}]}'
+    page.route("**/api/lookup_service?q=*", lambda r: r.fulfill(status=200, content_type="application/json", body=found))
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/new")
+    page.locator(".chip", has_text="Enter manually").click()
+    page.locator("#f-name").fill("lifecell")
+    page.locator("#f-amount").fill("270")
+    pick_date(page, "f-date", iso(10))
+    pick_date(page, "f-since", iso(0))
+    page.get_by_role("button", name="Save reminder").click()
+    page.get_by_role("dialog", name=re.compile("Added")).get_by_role("button", name="Go to my list").click()
+    row_ = find(page, "lifecell").first
+    expect(row_.locator(".brand-logo img")).to_have_attribute("src", re.compile("favicons\\?domain=lifecell.ua"))   # same on every device
+    drawer = open_details(page, "lifecell")
+    expect(drawer).to_contain_text("Using since")
