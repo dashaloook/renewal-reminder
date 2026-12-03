@@ -823,3 +823,43 @@ def test_app_name_goes_to_the_dashboard_and_logo_is_the_duck(page: Page, base_ur
     page.goto(base_url + "/#/reminders")
     page.locator(".mobile-top .brand-link").click()
     expect(page).to_have_url(re.compile(r"#/dashboard$"))
+
+
+def test_every_screen_is_fully_ukrainian(page: Page, base_url, errors):
+    """Walks the main screens in Ukrainian; any English text the app shows is reported (RR_MISSES)."""
+    page.add_init_script("try{localStorage.setItem('rr-lang','uk')}catch(e){}")
+    page.goto(base_url + "/")
+    page.get_by_role("button", name="Спробувати демо без реєстрації").click()
+    page.get_by_role("button", name="Пропустити").click()
+    expect(page).to_have_url(re.compile(r"#/dashboard$"))
+    seen = {}
+
+    def grab(where):
+        for m in page.evaluate("[...window.RR_MISSES]"):
+            seen.setdefault(m, where)
+
+    def go(h):
+        page.evaluate(f"location.hash='{h}'"); page.wait_for_timeout(500); grab(h)
+
+    go("#/dashboard")
+    go("#/reminders")
+    for v in range(3):                                                         # Calendar, List, All
+        page.locator(".view-seg button").nth(v).click(); page.wait_for_timeout(300); grab(f"view {v}")
+    page.locator(".filters-btn").click(); page.wait_for_timeout(200); grab("filters"); page.keyboard.press("Escape")
+    for i in range(min(4, page.locator(".rrow").count())):                    # details of a few reminders
+        page.locator(".rrow").nth(i).click(); page.wait_for_timeout(300); grab(f"drawer {i}"); page.keyboard.press("Escape")
+    page.locator(".profile-btn").click(); page.wait_for_timeout(200); grab("profile"); page.keyboard.press("Escape")
+    go("#/new")
+    page.locator("#tpl").fill("Net"); page.wait_for_timeout(300); grab("search")
+    page.locator("#tpl").fill(""); page.keyboard.press("Escape"); page.locator("h1").first.click()
+    page.locator(".chip.dashed").click(); page.wait_for_timeout(200)                # enter manually
+    page.locator("#f-name").fill("Тест")
+    page.get_by_role("switch").check(); grab("trial")
+    page.locator(".cycle-seg button").last.click(); grab("custom interval")
+    page.locator("details.more summary").click(); grab("more details")
+    page.locator("form button[type=submit]").first.click(); page.wait_for_timeout(300); grab("errors")
+    brands = page.evaluate("RR.TEMPLATES.map((t) => t.name.toLowerCase())")
+    is_brand_piece = lambda m: any(m.strip().lower() in b for b in brands)                # e.g. the typed "Net" + "flix"
+    leftovers = {m: w for m, w in seen.items() if any(c.isalpha() for c in m) and not is_brand_piece(m)
+                 and not re.search(r"@|\.(com|net|tv|ua|org)$|^https?:", m)}
+    assert not leftovers, f"English left in the Ukrainian interface: {leftovers}"

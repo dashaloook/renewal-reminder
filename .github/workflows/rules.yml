@@ -1,0 +1,47 @@
+name: Publish database rules
+
+# Publishes firestore.rules to the live Firebase project, after the rules tests pass.
+# - tools/ship.sh runs it on the branch before merging a change that touches the rules, so the rules are live
+#   before the app code that needs them;
+# - it also runs on every push to main that changes the rules, as a safety net.
+# Needs the repository secret FIREBASE_DEPLOY_KEY: a Firebase service account key (JSON) allowed to publish rules.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [firestore.rules]
+
+concurrency:
+  group: firestore-rules
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Test and publish firestore.rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Rules tests (emulator)
+        working-directory: tests/rules
+        run: npm install --no-audit --no-fund && npm test
+      - name: Publish to Firebase
+        env:
+          KEY: ${{ secrets.FIREBASE_DEPLOY_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::Add the repository secret FIREBASE_DEPLOY_KEY (Firebase service account key JSON) to publish rules automatically."
+            exit 1
+          fi
+          printf '%s' "$KEY" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@13.29.1 deploy --only firestore:rules --project renewal-reminder-33e59 --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"

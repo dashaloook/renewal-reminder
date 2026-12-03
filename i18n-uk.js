@@ -215,7 +215,7 @@
     [/^Still worth (.+?)( a week| a month| a quarter| a year)?\?$/, (m) => `Ще варте ${m[1]}${m[2] ? ' ' + tr(m[2].trim()) : ''}?`],
     // counts
     [/^(\d+) days?$/, (m) => pl(m[1], 'day')],
-    [/^Every (\d+) (days?|weeks?|months?)$/, (m) => `Кожні ${pl(m[1], m[2].replace(/s$/, ''))}`],
+    [/^(· )?Every (\d+) (days?|weeks?|months?)$/, (m) => `${m[1] || ''}Кожні ${pl(m[2], m[3].replace(/s$/, ''))}`],
     [/^(.+?) \/ (\d+) (days?|weeks?|months?)( \(≈ .+\))?$/, (m) => `${m[1]} / ${m[2]} ${({ day: 'дн.', week: 'тиж.', month: 'міс.' })[m[3].replace(/s$/, '')]}${m[4] || ''}`],
     [/^(\d+) days? before$/, (m) => `за ${pl(m[1], 'day')}`],
     // amount with its period: $229.00 / month (≈ ₴10,353.96)
