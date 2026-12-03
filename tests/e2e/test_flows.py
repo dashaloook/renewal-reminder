@@ -631,7 +631,17 @@ def test_quarterly_payments(page: Page, base_url, errors):
     assert page.evaluate("RR.monthlyEq({ amount: 90, cycle: 'quarterly', status: 'active', currency: 'USD' }, true)") == 30   # counts as $30 a month
 
 
+def test_online_lookup_is_hidden_until_the_server_has_it(page: Page, base_url, errors):
+    start_demo(page, base_url)                                                 # local server: no lookup set up
+    page.goto(base_url + "/#/new")
+    page.locator("#tpl").fill("Mobbin")
+    expect(page.get_by_role("option", name=re.compile("Enter “Mobbin” manually"))).to_be_visible()
+    expect(page.get_by_role("option", name=re.compile("Look up"))).to_have_count(0)
+
+
 def test_service_not_in_the_list_can_be_looked_up_online(page: Page, base_url, errors):
+    page.route("**/api/lookup_service", lambda route: route.fulfill(status=200, content_type="application/json", body='{"configured": true}')
+               if route.request.method == "GET" else route.continue_())
     start_demo(page, base_url)
     page.goto(base_url + "/#/new")
     page.locator("#tpl").fill("Mobbin")
@@ -651,3 +661,19 @@ def test_service_not_in_the_list_can_be_looked_up_online(page: Page, base_url, e
     expect(page.locator("#f-amount")).to_have_value("10")
     expect(page.get_by_role("radiogroup", name="Mobbin plan").get_by_role("radio", name=re.compile("Team"))).to_be_visible()
     expect(page.locator(".svc-head .brand-logo img")).to_have_attribute("src", re.compile("favicons\\?domain=mobbin.com"))
+
+
+def test_documents_can_have_a_fee_and_duplicates_are_named_briefly(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/new")
+    page.locator(".chip", has_text="Enter manually").click()
+    page.locator("#f-name").fill("Tax return")                                 # the demo already has it
+    expect(page.get_by_text("Tax return is already in your list.")).to_be_visible()
+    page.locator("#f-cat").select_option("document")
+    expect(page.get_by_role("heading", name="Cost")).to_be_visible()
+    page.locator("#f-name").fill("QA Passport fee")
+    page.locator("#f-amount").fill("45")
+    pick_date(page, "f-date", iso(40))
+    page.get_by_role("button", name="Save reminder").click()
+    page.get_by_role("dialog", name=re.compile("Added")).get_by_role("button", name="Go to my list").click()
+    expect(find(page, "QA Passport fee")).to_contain_text("$45.00")

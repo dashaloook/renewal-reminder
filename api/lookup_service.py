@@ -192,6 +192,8 @@ def process(method, headers, raw_body, env=None, lookup_fn=None, store=None, cla
     now = now or dt.datetime.now(dt.timezone.utc)
     if method == "OPTIONS":
         return 204, {}
+    if method == "GET":  # lets the app show the online lookup only once it is set up (says nothing secret)
+        return 200, {"configured": bool(env.get("ANTHROPIC_API_KEY", "").strip() and env.get("FIREBASE_SERVICE_ACCOUNT", "").strip())}
     if method != "POST":
         return 405, {"error": "Use POST."}
     if len(raw_body or b"") > MAX_BODY:

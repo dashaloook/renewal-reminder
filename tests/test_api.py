@@ -452,6 +452,10 @@ class LookupTests(unittest.TestCase):
         status, out = self.run_lookup({"query": "Mobbin"}, store=FakeStore(counts=(1, lk.ALL_USERS_DAY + 1)), claude_fn=lambda *a: LK_FOUND)
         self.assertEqual(status, 429)
 
+    def test_tells_the_app_whether_it_is_set_up(self):
+        self.assertEqual(lk.process("GET", {}, b"", env={}), (200, {"configured": False}))
+        self.assertEqual(lk.process("GET", {}, b"", env=LK_ENV), (200, {"configured": True}))
+
     def test_nothing_found(self):
         status, out = self.run_lookup({"query": "qwertyzzz"}, claude_fn=lambda *a: {"found": False})
         self.assertEqual((status, out["service"]), (200, None))
