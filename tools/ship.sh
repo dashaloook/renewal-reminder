@@ -56,14 +56,16 @@ fi
 git push -q origin "$BRANCH"
 
 step "Pull request"
-if ! gh pr view "$BRANCH" --json number >/dev/null 2>&1; then
+PR=$(gh pr list --head "$BRANCH" --base main --state open --json number -q '.[0].number')   # only an OPEN PR counts
+if [ -z "$PR" ]; then
   gh pr create --base main --head "$BRANCH" --title "$TITLE" --body "${BODY:-$TITLE}${FLAKY:+
 
 Flaky (passed on rerun): $FLAKY}${SHIP_PR_TRAILER:+
 
 $SHIP_PR_TRAILER}" >/dev/null
 fi
-PR=$(gh pr view "$BRANCH" --json number -q .number)
+PR=$(gh pr list --head "$BRANCH" --base main --state open --json number -q '.[0].number')
+[ -n "$PR" ] || { echo "✗ Couldn't find or open the pull request."; exit 1; }
 echo "PR #$PR: $(gh pr view "$PR" --json url -q .url)"
 
 git fetch -q origin main
