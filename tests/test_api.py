@@ -452,9 +452,20 @@ class LookupTests(unittest.TestCase):
         status, out = self.run_lookup({"query": "Mobbin"}, store=FakeStore(counts=(1, lk.ALL_USERS_DAY + 1)), claude_fn=lambda *a: LK_FOUND)
         self.assertEqual(status, 429)
 
+    def test_free_search_needs_no_key_and_cleans_results(self):
+        lk._free_cache.clear(); lk._free_hits.clear()
+        fake = lambda url: [{"name": "Mobbin", "domain": "mobbin.com"}, {"name": "Mobbin dup", "domain": "mobbin.com"},
+                            {"name": "Bad", "domain": "javascript:alert(1)"}, {"name": "Mobbing Madrid", "domain": "mobbingmadrid.org"}]
+        status, out = lk.process("GET", {}, b"", env={}, query={"q": "Mobbin"}, ip="1.2.3.4", fetch_fn=fake)
+        self.assertEqual(status, 200)
+        self.assertEqual(out["results"], [{"name": "Mobbin", "site": "https://mobbin.com"}, {"name": "Mobbing Madrid", "site": "https://mobbingmadrid.org"}])
+        self.assertEqual(lk.process("GET", {}, b"", env={}, query={"q": "x"}, ip="1.2.3.4")[0], 400)
+        lk._free_hits["9.9.9.9"] = [__import__("time").time()] * lk.FREE_LIMIT
+        self.assertEqual(lk.process("GET", {}, b"", env={}, query={"q": "Notion"}, ip="9.9.9.9", fetch_fn=fake)[0], 429)
+
     def test_tells_the_app_whether_it_is_set_up(self):
-        self.assertEqual(lk.process("GET", {}, b"", env={}), (200, {"configured": False}))
-        self.assertEqual(lk.process("GET", {}, b"", env=LK_ENV), (200, {"configured": True}))
+        self.assertEqual(lk.process("GET", {}, b"", env={}), (200, {"configured": False, "free": True}))
+        self.assertEqual(lk.process("GET", {}, b"", env=LK_ENV), (200, {"configured": True, "free": True}))
 
     def test_nothing_found(self):
         status, out = self.run_lookup({"query": "qwertyzzz"}, claude_fn=lambda *a: {"found": False})

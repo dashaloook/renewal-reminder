@@ -67,3 +67,11 @@ def fixed_exchange_rates(page):
                                                             headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps(nbu)))
     page.route("https://open.er-api.com/**", lambda r: r.abort())
     yield
+
+
+@pytest.fixture(autouse=True)
+def no_live_service_search(page):
+    """The free service search asks a public company directory; tests get an empty answer instead
+    (a test that needs results routes it itself — later routes win)."""
+    page.route("**/api/lookup_service?q=*", lambda r: r.fulfill(status=200, content_type="application/json", body='{"ok": true, "results": []}'))
+    yield

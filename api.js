@@ -50,5 +50,14 @@
     return readyP;
   }
 
-  window.RRApi = { sendReminder, lookupService, lookupReady };
+  // Free search: companies matching a name, with their official site (no key, no sign-in). [] when unavailable.
+  async function searchServices(q) {
+    try {
+      const res = await fetch('/api/lookup_service?q=' + encodeURIComponent(q), { method: 'GET' });
+      const d = res.ok ? await res.json() : {};
+      return Array.isArray(d.results) ? d.results : [];
+    } catch (e) { return []; }
+  }
+
+  window.RRApi = { sendReminder, lookupService, lookupReady, searchServices };
 })();
