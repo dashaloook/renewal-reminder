@@ -869,3 +869,13 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 .brand-link:hover .brand-txt>span:first-child,.mobile-top .brand-link:hover{opacity:.85}
 .brand-link:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
 .brand-mark{border-radius:50%}
+
+/* Service logos in the calendar: in each chip (desktop) and instead of dots (phone) */
+.logo.xs{width:18px;height:18px;font-size:10px;background:var(--surface);box-shadow:0 0 0 1px rgba(22,19,43,.06)}
+.logo.xs.brand-logo img{width:68%;height:68%}
+.logo.xs.topic-logo .icon{width:11px;height:11px}
+.cal-chip{gap:5px;padding-left:3px}
+.cal-chip>.icon:last-child{margin-left:auto;flex:none}
+.cal-dots{gap:2px;align-items:center}
+.cal-dots .logo.xs{width:16px;height:16px}
+@media (max-width:480px){.cal-dots .logo.xs{width:14px;height:14px;font-size:8px}}
