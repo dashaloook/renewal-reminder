@@ -810,3 +810,16 @@ def test_no_decision_asked_months_before_the_charge(page: Page, base_url, errors
     expect(drawer.get_by_role("button", name="Keep it")).to_have_count(0)
     expect(drawer).to_contain_text("Nothing to decide yet")
     expect(drawer.get_by_role("button", name="Already cancelled it?")).to_be_visible()
+
+
+def test_app_name_goes_to_the_dashboard_and_logo_is_the_duck(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/reminders")
+    brand = page.get_by_role("link", name=re.compile("Renewal Reminder, go to the dashboard")).first
+    expect(brand.locator(".brand-mark img")).to_have_attribute("src", "logo-duck.png")
+    brand.click()
+    expect(page).to_have_url(re.compile(r"#/dashboard$"))
+    page.set_viewport_size({"width": 390, "height": 800})                  # phone header too
+    page.goto(base_url + "/#/reminders")
+    page.locator(".mobile-top .brand-link").click()
+    expect(page).to_have_url(re.compile(r"#/dashboard$"))

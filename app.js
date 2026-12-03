@@ -129,6 +129,10 @@ const P = {
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
 
+// The app's mark: the duck's face (from the Figma illustration). Decorative — the name next to it says what it is.
+const DuckMark = ({ size = 32 }) => html`<span class="brand-mark" style=${{ width: size, height: size }} aria-hidden="true"><picture><source type="image/webp" srcset="logo-duck.webp" /><img src="logo-duck.png" width=${size} height=${size} alt="" /></picture></span>`;
+// The app name and mark take you to the dashboard, as in most apps.
+const homeLink = (e) => { e.preventDefault(); go('dashboard'); };
 const Icon = ({ n, c = '', label, style }) => html`<svg class=${'icon ' + c} style=${style} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden=${label ? undefined : 'true'} role=${label ? 'img' : undefined} aria-label=${label} dangerouslySetInnerHTML=${{ __html: P[n] || '' }}></svg>`;
 
 // Real accounts (Firebase): signed in with Google or with email + password.
@@ -540,14 +544,14 @@ function Shell({ ctx, page, children }) {
     <button role="menuitem" onClick=${() => { setMenu(false); ctx.logout(); }}><${Icon} n="logout" c="s" />Log out</button></div>`;
   return html`<div class=${'app' + (page === 'new' || page === 'edit' ? ' is-form' : '')}>
     <aside class=${'sidebar' + (collapsed ? ' collapsed' : '')} aria-label="Main navigation">
-      <div class="side-head"><div class="brand"><span class="brand-mark"><${Icon} n="bell" c="s" /></span><span class="lbl col brand-txt"><span>Renewal Reminder</span><${Demo} /></span></div>
+      <div class="side-head"><a class="brand brand-link" href="#/dashboard" onClick=${homeLink} aria-label="Renewal Reminder, go to the dashboard"><${DuckMark} /><span class="lbl col brand-txt"><span>Renewal Reminder</span><${Demo} /></span></a>
         <button class="side-toggle" aria-label=${collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title=${collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded=${!collapsed} aria-controls="side-nav" onClick=${toggleSide}><${Icon} n=${collapsed ? 'panel-open' : 'panel-close'} /></button></div>
       <nav class="nav" id="side-nav"><a href="#/dashboard" title=${collapsed ? 'Dashboard' : undefined} aria-current=${active === 'dashboard' ? 'page' : undefined}><${Icon} n="dashboard" /><span class="lbl">Dashboard</span></a><a href="#/reminders" title=${collapsed ? 'My reminders' : undefined} aria-current=${active === 'reminders' ? 'page' : undefined}><${Icon} n="list" /><span class="lbl">My reminders</span></a></nav>
       <div class="profile">${menu && !isPhone() && html`<${Menu} />`}<button class="profile-btn" aria-label=${collapsed ? `${R.USER.name}, account menu` : undefined} title=${collapsed ? R.USER.name : undefined} aria-haspopup="menu" aria-expanded=${menu} onClick=${() => setMenu(!menu)}><span class="avatar">${R.USER.photo ? html`<img src=${R.USER.photo} alt="" referrerpolicy="no-referrer" width="36" height="36" style=${{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />` : R.USER.initials}</span><span class="grow col lbl"><b style=${{ fontWeight: 600 }}>${R.USER.name}</b><span class="small c3">${R.USER.email}</span></span><span class="lbl row"><${Icon} n="chevron-down" c="s" /></span></button></div>
     </aside>
     <main class="main" id="main">
       <div class="topbar no-desk">
-        <div class="mobile-top"><div class="brand" style=${{ padding: 0 }}><span class="brand-mark" style=${{ width: 28, height: 28 }}><${Icon} n="bell" c="s" /></span>Renewal Reminder<${Demo} /></div></div>
+        <div class="mobile-top"><a class="brand brand-link" href="#/dashboard" onClick=${homeLink} style=${{ padding: 0 }} aria-label="Renewal Reminder, go to the dashboard"><${DuckMark} size=${28} />Renewal Reminder<${Demo} /></a></div>
       </div>
       <div class="content">${children}</div>
     </main>
@@ -809,7 +813,7 @@ function Login({ ctx, mode = 'login' }) {
   const inp = (id, type, value, set, ac, ph) => html`<input id=${id} class=${'input' + (err[id] ? ' err' : '')} type=${type} autocomplete=${ac} value=${value} onInput=${(e) => set(e.target.value)} aria-invalid=${!!err[id]} aria-describedby=${err[id] ? id + '-err' : undefined} placeholder=${ph} />`;
   return html`<main class="login" id="main" tabindex="-1">
     <div class="login-form">
-      <div class="row" style=${{ justifyContent: 'center', flexWrap: 'wrap', gap: 12 }}><div class="brand" style=${{ padding: 0 }}><span class="brand-mark"><${Icon} n="bell" c="s" /></span>Renewal Reminder${mode === 'login' && html`<${Demo} />`}</div></div>
+      <div class="row" style=${{ justifyContent: 'center', flexWrap: 'wrap', gap: 12 }}><div class="brand" style=${{ padding: 0 }}><${DuckMark} />Renewal Reminder${mode === 'login' && html`<${Demo} />`}</div></div>
       <form onSubmit=${submit} noValidate aria-labelledby="login-h">
         <div class="col" style=${{ gap: 8, textAlign: 'center' }}><h1 class="h1" id="login-h">${t.h}</h1>
           <p class="c2" style=${{ margin: 0 }}>${pwStep ? html`Let’s create a password for <b style=${{ color: 'var(--text)', fontWeight: 600 }}>${email.trim()}</b>. <button type="button" class="link" style=${{ fontSize: 'inherit' }} onClick=${() => { setStep(1); setErr({}); setPw(''); }}>Not you?</button>` : t.sub}</p></div>
