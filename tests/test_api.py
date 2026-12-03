@@ -375,3 +375,17 @@ class CurrencyTests(unittest.TestCase):
                                                           ("a", {"id": "y", "name": "M"}), ("a", {"id": "z", "name": "K", "currency": "GBP"})])
         cur = {r["id"]: r["currency"] for _, rs, _ in users for r in rs}
         self.assertEqual(cur, {"x": "UAH", "y": "USD", "z": "USD"})  # own currency; none or unknown → dollars
+
+
+class SchemaTests(unittest.TestCase):
+    def test_app_saves_every_reminder_field_the_rules_allow(self):
+        """cloud.js must send each field the database keeps (currency was once missing: hryvnias came back as dollars)."""
+        import re as _re, pathlib
+        root = pathlib.Path(__file__).resolve().parent.parent
+        rules = (root / "firestore.rules").read_text()
+        block = rules[rules.index("match /reminders/{reminderId}"):]
+        allowed = set(_re.findall(r"'([A-Za-z]+)'", block[block.index("hasOnly(["):block.index("])")]))
+        js = (root / "cloud.js").read_text()
+        sent = set(_re.findall(r"'([A-Za-z]+)'", js[js.index("R_FIELDS = ["):js.index("];", js.index("R_FIELDS = ["))]))
+        self.assertEqual(allowed - sent, {"updatedAt"})   # updatedAt is added by the save itself
+        self.assertEqual(sent - allowed, set())

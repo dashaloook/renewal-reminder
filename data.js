@@ -35,7 +35,7 @@
   // Services people in Ukraine and elsewhere actually pay for (Disney+ and the Amazon Prime membership
   // aren't offered in Ukraine). prices = typical list prices; only the one in `base` (USD, or UAH for Ukrainian services) is used, the rest come from today's exchange rate —
   // except services marked ua, whose hryvnia price is their real Ukrainian one.
-  // group = how the onboarding list is organised; the first 6 are the Quick start chips.
+  // group = how the onboarding list is organised; the first 7 are the Quick start chips.
 
   // ---------- exchange rates ----------
   // RATES[c] = how many hryvnias 1 unit of c is worth. Official National Bank of Ukraine rate
@@ -77,12 +77,18 @@
     { name: 'Netflix', ua: true, group: 'Video & music', url: 'https://www.netflix.com/cancelplan', category: 'subscription', cycle: 'monthly', tone: 'rose', prices: P(17.99, 13.99, 279) },
     { name: 'YouTube Premium', ua: true, group: 'Video & music', url: 'https://www.youtube.com/paid_memberships', category: 'subscription', cycle: 'monthly', tone: 'rose', prices: P(13.99, 12.99, 99) },
     { name: 'Spotify', ua: true, group: 'Video & music', url: 'https://www.spotify.com/account/subscription/', category: 'subscription', cycle: 'monthly', tone: 'yellow', prices: P(11.99, 10.99, 169) },
+    // Apple: US/EU list prices; no Ukrainian price on file, so hryvnias come from today's rate.
+    { name: 'Apple Music', group: 'Video & music', url: 'https://support.apple.com/118428', category: 'subscription', cycle: 'monthly', tone: 'rose', prices: P(10.99, 10.99, 0),
+      plans: [['Individual', P(10.99, 10.99, 0)], ['Family', P(16.99, 16.99, 0)], ['Student', P(5.99, 5.99, 0)]] },
     { name: 'ChatGPT Plus', group: 'AI', url: 'https://help.openai.com/en/articles/7232927', category: 'subscription', cycle: 'monthly', tone: 'sky', prices: P(20, 23, 849) },
     { name: 'Telegram Premium', group: 'Social', url: 'https://telegram.org/faq_premium', category: 'subscription', cycle: 'monthly', tone: 'sky', prices: P(4.99, 4.99, 209) },
     { name: 'iCloud+', group: 'Cloud & tools', url: 'https://support.apple.com/HT207594', category: 'subscription', cycle: 'monthly', tone: 'sky', prices: P(2.99, 2.99, 109) },
     { name: 'Megogo', base: 'UAH', group: 'Video & music', url: 'https://megogo.net/ua/subscriptions', category: 'subscription', cycle: 'monthly', tone: 'lavender', prices: P(2.99, 2.99, 99) },
     { name: 'Kyivstar TV', base: 'UAH', group: 'Video & music', url: 'https://tv.kyivstar.ua', category: 'subscription', cycle: 'monthly', tone: 'sky', prices: P(2.49, 2.29, 99) },
     { name: 'Sweet.tv', base: 'UAH', group: 'Video & music', url: 'https://sweet.tv', category: 'subscription', cycle: 'monthly', tone: 'peach', prices: P(1.49, 1.39, 49) },
+    { name: 'Apple TV+', group: 'Video & music', url: 'https://support.apple.com/118428', category: 'subscription', cycle: 'monthly', tone: 'lavender', prices: P(12.99, 9.99, 0) },
+    { name: 'Apple One', group: 'Cloud & tools', url: 'https://support.apple.com/118428', category: 'subscription', cycle: 'monthly', tone: 'sky', prices: P(19.95, 19.95, 0),
+      plans: [['Individual', P(19.95, 19.95, 0)], ['Family', P(25.95, 25.95, 0)]] },
     { name: 'Prime Video', group: 'Video & music', url: 'https://www.primevideo.com/settings', category: 'subscription', cycle: 'monthly', tone: 'sky', prices: P(8.99, 4.99, 215) },
     { name: 'Claude', group: 'AI', url: 'https://claude.ai/settings/billing', category: 'subscription', cycle: 'monthly', tone: 'peach', prices: P(20, 18, 829) },
     { name: 'Meta Verified', group: 'Social', url: 'https://accountscenter.meta.com/meta_verified', category: 'subscription', cycle: 'monthly', tone: 'sky', prices: P(14.99, 13.99, 619) },
@@ -95,6 +101,37 @@
     { name: 'Car liability insurance', category: 'insurance', cycle: 'yearly', tone: 'lavender', prices: P(1200, 186, 1800) },
     { name: 'Tax return', category: 'document', cycle: 'yearly', tone: 'yellow', prices: P(0, 0, 0) },
   ];
+  // site = the service's official website (shown next to search suggestions);
+  // aka = other names people search by, incl. the company and Ukrainian spellings ("apple" finds iCloud+ too).
+  const EXTRA = {
+    'Netflix': { site: 'https://www.netflix.com', aka: ['нетфлікс'] },
+    'YouTube Premium': { site: 'https://www.youtube.com/premium', aka: ['google', 'ютуб', 'гугл'] },
+    'Spotify': { site: 'https://www.spotify.com', aka: ['спотіфай'] },
+    'Apple Music': { site: 'https://www.apple.com/apple-music/', aka: ['епл', 'еппл', 'itunes'] },
+    'Apple TV+': { site: 'https://tv.apple.com', aka: ['епл', 'еппл'] },
+    'Apple One': { site: 'https://www.apple.com/apple-one/', aka: ['епл', 'еппл'] },
+    'iCloud+': { site: 'https://www.apple.com/icloud/', aka: ['apple', 'епл', 'еппл', 'айклауд'] },
+    'ChatGPT Plus': { site: 'https://chatgpt.com', aka: ['openai', 'чатгпт'] },
+    'Claude': { site: 'https://claude.ai', aka: ['anthropic', 'клод'] },
+    'Telegram Premium': { site: 'https://telegram.org', aka: ['телеграм'] },
+    'Megogo': { site: 'https://megogo.net', aka: ['мегого'] },
+    'Kyivstar TV': { site: 'https://tv.kyivstar.ua', aka: ['київстар'] },
+    'Sweet.tv': { site: 'https://sweet.tv', aka: ['світ тв'] },
+    'Prime Video': { site: 'https://www.primevideo.com', aka: ['amazon', 'амазон'] },
+    'Meta Verified': { site: 'https://about.meta.com/technologies/meta-verified/', aka: ['instagram', 'facebook', 'інстаграм', 'фейсбук'] },
+    'X Premium': { site: 'https://x.com', aka: ['twitter', 'твіттер'] },
+    'Snapchat+': { site: 'https://www.snapchat.com', aka: ['снепчат'] },
+    'Google One': { site: 'https://one.google.com', aka: ['google', 'gmail', 'drive', 'гугл'] },
+    'Adobe Creative Cloud': { site: 'https://www.adobe.com/creativecloud.html', aka: ['photoshop', 'lightroom', 'адобі'] },
+  };
+  TEMPLATES.forEach((t) => Object.assign(t, EXTRA[t.name] || {}));
+  // How well a service matches a search: 0 name starts with it · 1 a word in the name does · 2 anywhere in the name ·
+  // 3 another name of it (company, Ukrainian spelling) · 9 no match.
+  const tplRank = (t, term) => {
+    const k = String(term || '').trim().toLowerCase(); if (!k) return 9; const n = t.name.toLowerCase();
+    if (n.startsWith(k)) return 0; if (n.split(/[\s+.\-]+/).some((w) => w.startsWith(k))) return 1; if (n.includes(k)) return 2;
+    return k.length >= 2 && (t.aka || []).some((a) => a.startsWith(k) || k.startsWith(a)) ? 3 : 9;
+  };
   // Price of a template in the account's currency (US dollars by default).
   // Each service has one real list price in its own currency (base: USD, or UAH for Ukrainian services); other currencies are converted at today's rate.
   // ua: true = the service has its own Ukrainian price (YouTube Premium is ₴99 there, not $13.99 converted), so hryvnias use it.
@@ -179,5 +216,5 @@
     });
   }
 
-  window.RR = { DAY, today, iso, parse, addDays, addMonths, daysUntil, off, USER, CATEGORIES, CYCLES, REASONS, TONES, TEMPLATES, priceOf, RATES, convert, setMain, curOf, inMain, seedReminders, occurrences, analytics, monthlyEq, yearly, isActive, rollForward, SEED_STATS: { onTime: 7, total: 8 } };
+  window.RR = { DAY, today, iso, parse, addDays, addMonths, daysUntil, off, USER, CATEGORIES, CYCLES, REASONS, TONES, TEMPLATES, tplRank, priceOf, RATES, convert, setMain, curOf, inMain, seedReminders, occurrences, analytics, monthlyEq, yearly, isActive, rollForward, SEED_STATS: { onTime: 7, total: 8 } };
 })();
