@@ -61,7 +61,7 @@ def next_date(r, today):
     anchor, guard = d.day, 0
     while d < today and guard < 400:
         guard += 1
-        d = d + dt.timedelta(days=7) if r["cycle"] == "weekly" else _add_months(d, 12 if r["cycle"] == "yearly" else 1, anchor)
+        d = d + dt.timedelta(days=7) if r["cycle"] == "weekly" else _add_months(d, {"yearly": 12, "quarterly": 3}.get(r["cycle"], 1), anchor)
     return d
 
 
@@ -174,7 +174,7 @@ def lookup_emails(sa, token, uids):
 
 
 def per_uk(r):
-    return {"weekly": " на тиждень", "monthly": " на місяць", "yearly": " на рік"}.get(r.get("cycle"), "")
+    return {"weekly": " на тиждень", "monthly": " на місяць", "quarterly": " на квартал", "yearly": " на рік"}.get(r.get("cycle"), "")
 
 
 def notif_copy(r, n, follow_up=False):
@@ -191,7 +191,7 @@ def notif_copy(r, n, follow_up=False):
             return f"{name}: пробний період закінчується {when}", f"{then}Не потрібно — скасуй до кінця пробного."
         if r.get("category") == "document":
             return f"{name}: спливає {when}", ("Перевір, що потрібно для продовження." if n <= 0 else "Почни продовжувати вже зараз, щоб не спливло.")
-        per = {"weekly": " на тиждень", "monthly": " на місяць", "yearly": " на рік"}.get(r.get("cycle"), "")
+        per = {"weekly": " на тиждень", "monthly": " на місяць", "quarterly": " на квартал", "yearly": " на рік"}.get(r.get("cycle"), "")
         ask = f"Ще варте {money_str(amount, r.get('currency'))}{per}?" if has_amount else "Ще потрібно?"
         tail = "Виріши до списання." if n <= 0 else "Виріши до завтрашнього списання." if n == 1 else "Хвилинка — і вирішено."
         return f"{name}: списання {when}", f"{ask} {tail}"
@@ -199,12 +199,12 @@ def notif_copy(r, n, follow_up=False):
         return f"Time to decide on {name}", "You asked us to remind you today. It only takes a moment."
     when = "today" if n <= 0 else "tomorrow" if n == 1 else f"in {n} days"
     if r.get("trial") is True:
-        per_t = {"weekly": " a week", "monthly": " a month", "yearly": " a year"}.get(r.get("cycle"), "")
+        per_t = {"weekly": " a week", "monthly": " a month", "quarterly": " a quarter", "yearly": " a year"}.get(r.get("cycle"), "")
         then = f"Then it’s {money_str(amount, r.get('currency'))}{per_t}. " if has_amount else ""
         return f"{name}: free trial ends {when}", f"{then}Don’t need it? Cancel before the trial ends."
     if r.get("category") == "document":
         return f"{name} expires {when}", ("Check what you need to renew it." if n <= 0 else "Start renewing it now, so it doesn’t run out.")
-    per = {"weekly": " a week", "monthly": " a month", "yearly": " a year"}.get(r.get("cycle"), "")
+    per = {"weekly": " a week", "monthly": " a month", "quarterly": " a quarter", "yearly": " a year"}.get(r.get("cycle"), "")
     ask = f"Still worth {money_str(amount, r.get('currency'))}{per}?" if has_amount else "Still need it?"
     tail = "Decide before you’re charged." if n <= 0 else "Decide before tomorrow’s charge." if n == 1 else "Take a moment to decide."
     return f"{name} renews {when}", f"{ask} {tail}"
@@ -289,7 +289,7 @@ def run(env=None, dry=False, today=None, load_fn=None, lookup_fn=None, send_fn=N
             continue
         amount = r.get("amount") or 0
         subject, text, body = build_email({"id": str(r.get("id", "")) or None, "name": str(r["name"])[:80], "date": d.isoformat(), "amount": float(amount) if isinstance(amount, (int, float)) else 0.0,
-                                           "cycle": r.get("cycle") if r.get("cycle") in ("weekly", "monthly", "yearly", "one-time") else "monthly", "daysLeft": n,
+                                           "cycle": r.get("cycle") if r.get("cycle") in ("weekly", "monthly", "quarterly", "yearly", "one-time") else "monthly", "daysLeft": n,
                                            # the reminder's own currency and the profile's language (they were missing: emails came in English and dollars)
                                            "currency": r.get("currency", "USD"), "lang": r.get("lang", "en"), "trial": r.get("trial") is True})
         try:

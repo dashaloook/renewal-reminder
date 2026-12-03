@@ -614,3 +614,18 @@ def test_search_finds_services_by_company_and_links_their_site(page: Page, base_
     page.locator("#tpl").fill("google")
     names = page.locator("#tpl-list .option b").all_inner_texts()
     assert "Google One" in names and "YouTube Premium" in names, names
+
+
+def test_quarterly_payments(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/new")
+    page.locator(".chip", has_text="Enter manually").click()
+    page.locator("#f-name").fill("QA Quarterly")
+    page.get_by_role("radiogroup", name="Billing cycle").get_by_role("radio", name="Quarterly").click()
+    page.locator("#f-amount").fill("90")
+    pick_date(page, "f-date", iso(20))
+    page.get_by_role("button", name="Save reminder").click()
+    page.get_by_role("dialog", name=re.compile("Added")).get_by_role("button", name="Go to my list").click()
+    expect(find(page, "QA Quarterly")).to_contain_text("Quarterly")
+    expect(page.locator(".rrow", has_text="QA Quarterly")).to_have_count(1)
+    assert page.evaluate("RR.monthlyEq({ amount: 90, cycle: 'quarterly', status: 'active', currency: 'USD' }, true)") == 30   # counts as $30 a month

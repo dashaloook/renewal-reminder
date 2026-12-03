@@ -38,7 +38,7 @@ _hits = {}
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")  # reminder ids are short tokens; nothing else goes into the link
-CYCLES = {"weekly": "week", "monthly": "month", "yearly": "year", "one-time": ""}
+CYCLES = {"weekly": "week", "monthly": "month", "quarterly": "quarter", "yearly": "year", "one-time": ""}
 
 
 def _rate_limited(ip, now=None):
@@ -156,7 +156,7 @@ def reminder_link(r):
     return f"{APP_URL}/?open={rid}&act=open#/dashboard" if rid and ID_RE.match(str(rid)) else f"{APP_URL}/#/dashboard"
 
 
-UK_PER = {"weekly": "тиж.", "monthly": "міс.", "yearly": "рік", "one-time": ""}
+UK_PER = {"weekly": "тиж.", "monthly": "міс.", "quarterly": "кв.", "yearly": "рік", "one-time": ""}
 
 
 def build_email(r):

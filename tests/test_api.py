@@ -130,6 +130,13 @@ class DailyJobTests(unittest.TestCase):
         out, sent, _ = self.run_job([("a", [R(id="1", emailedOn="2026-11-24"), R(id="2")], [])])
         self.assertEqual(out["sent"], 1)
 
+    def test_quarterly_rolls_three_months_and_says_quarter(self):
+        self.assertEqual(d.next_date(R(date="2026-08-30", cycle="quarterly"), self.T), dt.date(2026, 11, 30))   # Aug 30 → Nov 30
+        self.assertEqual(d.notif_copy({"name": "Gym", "amount": 90, "cycle": "quarterly"}, 3)[1], "Still worth $90.00 a quarter? Take a moment to decide.")
+        r, err = s._validate({"reminder": {"name": "Gym", "date": "2026-12-03", "amount": 2400, "cycle": "quarterly", "currency": "UAH", "lang": "uk"}})
+        self.assertIsNone(err)
+        self.assertIn("₴2,400.00 / кв.", s.build_email(r)[1])
+
     def test_dry_run_and_only(self):
         out, sent, _ = self.run_job([("a", [R()], [])], dry=True)
         self.assertEqual((out["would_send"], sent), (1, []))
