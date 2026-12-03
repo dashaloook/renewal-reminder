@@ -1184,7 +1184,8 @@ function CreateForm({ ctx, editId }) {
         status: editing ? editing.status : 'active', reason: editing ? editing.reason : '', followUp: editing ? editing.followUp : '', history: editing ? editing.history : [{ type: 'created', date: R.iso(R.today()), text: 'Created' }] };
       ctx.upsert(rec); setSaving(false); setDirty(false);
       ctx.emailIfDueNow(rec);
-      if (editing) { try { sessionStorage.setItem('rr-focus', rec.date); } catch (e) { /* ok */ } ctx.showToast(`${rec.name} saved`, rec.channel === 'email' ? (R.CLOUD_ACCOUNT ? `Reminder by email to ${R.USER.email}.` : 'Email reminders need a real account.') : (ctx.state.notif ? 'Reminder by notification in this browser.' : 'Turn on notifications to get the browser reminder.'), null); go('reminders'); }
+      // After an edit the list opens as usual (today), not on the edited reminder's date; the toast says what was saved.
+      if (editing) { ctx.showToast(`${rec.name} saved`, rec.channel === 'email' ? (R.CLOUD_ACCOUNT ? `Reminder by email to ${R.USER.email}.` : 'Email reminders need a real account.') : (ctx.state.notif ? 'Reminder by notification in this browser.' : 'Turn on notifications to get the browser reminder.'), null); go('reminders'); }
       else { ctx.setAdded({ id: rec.id, date: rec.date, phase: 'popup' }); go('reminders'); }
     }, 800);
   };

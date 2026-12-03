@@ -736,3 +736,15 @@ def test_dashboard_view_all_opens_the_all_tab(page: Page, base_url, errors):
     page.locator("a.ud-all").click()
     expect(page).to_have_url(re.compile(r"#/reminders$"))
     expect(page.get_by_role("radiogroup", name="Status").get_by_role("radio", name="All")).to_have_attribute("aria-checked", "true")
+
+
+def test_after_editing_the_list_opens_on_today(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    add_reminder(page, "QA Far Away", days=40).get_by_role("button", name="Go to my list").click()
+    drawer = open_details(page, "QA Far Away")
+    drawer.get_by_role("button", name="Edit").click()
+    page.locator("#f-name").fill("QA Far Away 2")
+    page.get_by_role("button", name="Save changes").click()
+    expect(page).to_have_url(re.compile(r"#/reminders$"))
+    today = dt.date.today()
+    expect(page.locator(".cal-title").first).to_contain_text(today.strftime("%B"))   # this month, not the edited date's
