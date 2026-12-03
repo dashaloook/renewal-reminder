@@ -854,7 +854,7 @@ function Dashboard({ ctx }) {
   const [chartErr, setChartErr] = useState((QS === 'error' || ctx.state.loadFail || !navigator.onLine)); const [retrying, setRetrying] = useState(false);
   const list = state.reminders;
   const a = useMemo(() => R.analytics(list), [list, CUR, R.RATES.USD, R.RATES.EUR, L.lang()]); // totals in the main currency
-  const mixedNote = new Set(list.filter((r) => Number(r.amount)).map(R.curOf)).size > 1 ? ` · in ${CUR} at today’s rate` : '';
+  const mixedNote = new Set(list.filter((r) => Number(r.amount)).map(R.curOf)).size > 1 ? ' · at today’s rate' : '';
   const unfinished = list.filter((r) => r.status === 'unfinished').sort((x, y) => x.date.localeCompare(y.date));
   const upcoming = list.filter((r) => r.status !== 'cancelled' && R.daysUntil(r.date) >= 0).sort((x, y) => x.date.localeCompare(y.date));
   const next = upcoming[0];
@@ -870,10 +870,10 @@ function Dashboard({ ctx }) {
       <div class="row gap12 ud-head"><h2 class="h2" id="ud-h">Unfinished decisions</h2>${unfinished.length > 0 && html`<span class="badge t-brand ud-count"><${Icon} n="hourglass" />${unfinished.length} waiting</span>`}<span class="grow"></span><a class="link ud-all" href="#/reminders" onClick=${(e) => { e.preventDefault(); try { sessionStorage.setItem('rr-filter', 'all'); } catch (er) { /* ok */ } go('reminders'); }}>View all</a></div>
       ${unfinished.length ? html`<p class="c2" style=${{ margin: 0 }}>You postponed these. They’ll keep coming back until you decide — no pressure, just no surprises.</p>
         <div class="ucards">${unfinished.map((r) => html`<${UnfinishedCard} r=${r} ctx=${ctx} key=${r.id} />`)}</div>`
-        : html`<div class="row gap16 ic-top" style=${{ padding: 20, background: 'var(--success-subtle)', borderRadius: 12 }}><${Icon} n="circle-check" c="pop" style=${{ color: 'var(--success)' }} /><div><b>${`All decided.${next ? ` Next renewal ${R.daysUntil(next.date) === 0 ? 'today' : R.daysUntil(next.date) === 1 ? 'tomorrow' : `in ${R.daysUntil(next.date)} days`}.` : ''}`}</b><div class="c2">Nothing is waiting for you. We’ll bring the next one here when it’s due.</div></div></div>`}
+        : html`<div class="row gap16 ic-top" style=${{ padding: 20, background: 'var(--success-subtle)', borderRadius: 12 }}><${Icon} n="circle-check" c="pop" style=${{ color: 'var(--success)' }} /><div><b>${`All decided.${next ? ` Next charge: ${next.name}, ${R.daysUntil(next.date) === 0 ? 'today' : R.daysUntil(next.date) === 1 ? 'tomorrow' : `in ${R.daysUntil(next.date)} days`}.` : ''}`}</b><div class="c2">No decisions waiting, so you can relax. We’ll remind you before the next charge.</div></div></div>`}
     </section>
     <section class="kpis" aria-label="Key numbers">
-      ${[['This month', money(a.month), 'Monthly equivalent of active items' + mixedNote], ['Per year (projection)', money(a.year), 'Incl. one-time costs in the next 12 months'], ['Next 30 days', `${a.next30Count} charge${a.next30Count === 1 ? '' : 's'}`, `${money(a.next30Sum)} in total`], ['Decided on time', state.stats.total ? `${state.stats.onTime} of ${state.stats.total}` : '—', state.stats.total ? 'Decisions made before the charge date' : 'Fills in after your first decision']].map(([l, v, c]) => html`<div class="card kpi"><div class="c2">${l}</div><div class="v">${v}</div><div class="small c3">${c}</div></div>`)}
+      ${[['This month', money(a.month), 'Average per month' + mixedNote], ['Per year (projection)', money(a.year), 'Next 12 months, incl. one-off costs'], ['Next 30 days', `${a.next30Count} charge${a.next30Count === 1 ? '' : 's'}`, `${money(a.next30Sum)} in total`], ['Decided on time', state.stats.total ? `${state.stats.onTime} of ${state.stats.total}` : '—', state.stats.total ? 'Decided before the charge' : 'Fills in after your first decision']].map(([l, v, c]) => html`<div class="card kpi"><div class="c2">${l}</div><div class="v">${v}</div><div class="small c3">${c}</div></div>`)}
     </section>
     <section class="charts">
       <div class="card pad24 col gap16 chart-card"><div><h2 class="h3">Spend by category</h2><span class="small c3">Projected per year · tap a category to see it in the calendar</span></div><${CatBars} data=${a.byCat} /></div>

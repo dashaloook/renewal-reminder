@@ -94,10 +94,10 @@
     'Turn on notifications so you don’t miss a renewal': 'Увімкни сповіщення, щоб не проґавити списання', 'Browser notifications are off. We only notify you about reminders you set.': 'Сповіщення в браузері вимкнені. Пишемо тільки про нагадування, які ти сам(-а) створив(-ла).',
     'Notifications are off': 'Сповіщення вимкнені', 'Turn on': 'Увімкнути', 'View all': 'Усі', 'waiting': 'чекають',
     'You postponed these. They’ll keep coming back until you decide — no pressure, just no surprises.': 'Це ти відклав(-ла). Вони повертатимуться, доки не вирішиш, — без тиску, просто без сюрпризів.',
-    'Nothing is waiting for you. We’ll bring the next one here when it’s due.': 'Нічого не чекає — можна видихнути. Наступне принесемо сюди, коли настане час.',
-    'Key numbers': 'Головні цифри', 'This month': 'Цього місяця', 'Monthly equivalent of active items': 'Скільки виходить на місяць за активними пунктами',
-    'Per year (projection)': 'За рік (прогноз)', 'Incl. one-time costs in the next 12 months': 'Разом із разовими витратами на найближчі 12 місяців', 'Next 30 days': 'Найближчі 30 днів',
-    'Decided on time': 'Вирішено вчасно', 'Decisions made before the charge date': 'Рішення, ухвалені до дати списання', 'Fills in after your first decision': 'Зʼявиться після першого рішення',
+    'No decisions waiting, so you can relax. We’ll remind you before the next charge.': 'Можна видихнути: рішень, що чекають, немає. Перед наступним списанням нагадаємо.',
+    'Key numbers': 'Головні цифри', 'This month': 'Цього місяця', 'Average per month': 'У середньому на місяць', 'at today’s rate': 'за сьогоднішнім курсом',
+    'Per year (projection)': 'За рік (прогноз)', 'Next 12 months, incl. one-off costs': 'Наступні 12 місяців, з разовими витратами', 'Next 30 days': 'Найближчі 30 днів',
+    'Decided on time': 'Вирішено вчасно', 'Decided before the charge': 'Рішення ухвалено до списання', 'Fills in after your first decision': 'Зʼявиться після першого рішення',
     'Spend by category': 'Витрати за категоріями', 'Projected per year · tap a category to see it in the calendar': 'Прогноз на рік · натисни категорію, щоб побачити її в календарі',
     'Charges over the next 6 months': 'Списання на найближчі 6 місяців', 'Total per month · tap a month to open it': 'Сума за місяць · натисни місяць, щоб відкрити', 'Charges per month': 'Списання за місяцями',
     'We couldn’t load this chart': 'Графік не завантажився', 'Your reminders are safe. Check your connection and try again.': 'З нагадуваннями все гаразд. Перевір зʼєднання і спробуй ще раз.',
@@ -261,7 +261,7 @@
     [/^Also in (.+)$/, (m) => `Також у ${monthIn(m[1])}`],
     [/^In ([^\d].*)$/, (m) => `У ${monthIn(m[1])}`],
     [/^(.+) so far$/, (m) => `${cap(m[1])}, поки що`],
-    [/^All decided\.(?: Next renewal (today|tomorrow|in (\d+) days?)\.)?$/, (m) => `Усе вирішено.${m[1] ? ` Наступне списання ${m[2] ? 'через ' + pl(m[2], 'day') : tr(m[1])}.` : ''}`],
+    [/^All decided\.(?: Next charge: (.+), (today|tomorrow|in (\d+) days?)\.)?$/, (m) => `Усе вирішено.${m[1] ? ` Найближче списання — ${tr(m[1])}, ${m[3] ? 'через ' + pl(m[3], 'day') : tr(m[2])}.` : ''}`],
     // labels with a count: "Documents · 2", "Next 30 days · 10"
     [/^(.+) · (\d+)$/, (m) => `${tr(m[1])} · ${m[2]}`],
     // charts
