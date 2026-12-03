@@ -97,6 +97,7 @@ const P = {
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
   'circle-check': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  layers: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
   rows: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M21 9H3"/><path d="M21 15H3"/>',
   filter: '<path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/>',
   range: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M17 14h-6"/><path d="M13 18H7"/>',
@@ -1469,8 +1470,8 @@ function ListScreen({ ctx }) {
     const urgent = n >= 0 && n <= 2;
     return html`<button type="button" key=${iso} data-day=${iso} class=${'cal-day' + (out ? ' out' : '') + (past ? ' past' : '') + (isToday ? ' today' : '') + (iso === sel ? ' sel' : '') + (list.length ? ' has' : '')} tabindex=${iso === sel ? 0 : -1} aria-pressed=${iso === sel} aria-label=${label} onClick=${() => pick(iso)}>
       <span class="cal-top" aria-hidden="true"><span class="cal-num">${d.getDate()}</span>${isNewDay ? html`<span class="cal-tag new">New</span>` : isToday ? html`<span class="cal-tag">Today</span>` : n === 1 ? html`<span class="cal-tag soft">Tomorrow</span>` : ''}</span>
-      <span class="cal-chips" aria-hidden="true">${list.slice(0, maxChips).map((o) => html`<span class=${'cal-chip tone-' + (o.r.tone || 'lavender') + (o.r.status === 'cancelled' ? ' off' : '')} key=${o.r.id}>${o.r.status === 'unfinished' ? html`<${Icon} n="hourglass" c="xs" />` : urgent && o.r.status !== 'cancelled' ? html`<${Icon} n="alert" c="xs" />` : ''}<span class="t">${o.r.name}</span></span>`)}${list.length > maxChips && html`<span class="cal-more">+${list.length - maxChips} more</span>`}</span>
-      ${list.length > 0 && html`<span class="cal-dots" aria-hidden="true">${list.slice(0, 3).map((o) => html`<i class=${'tone-' + (o.r.tone || 'lavender')} key=${o.r.id}></i>`)}${list.length > 3 && html`<b>+${list.length - 3}</b>`}</span>`}
+      <span class="cal-chips" aria-hidden="true">${list.slice(0, maxChips).map((o) => html`<span class=${'cal-chip tone-' + (o.r.tone || 'lavender') + (o.r.status === 'cancelled' ? ' off' : '')} key=${o.r.id}><${Logo} r=${o.r} size="xs" /><span class="t">${o.r.name}</span>${o.r.status === 'unfinished' ? html`<${Icon} n="hourglass" c="xs" />` : urgent && o.r.status !== 'cancelled' ? html`<${Icon} n="alert" c="xs" />` : ''}</span>`)}${list.length > maxChips && html`<span class="cal-more">+${list.length - maxChips} more</span>`}</span>
+      ${list.length > 0 && html`<span class="cal-dots" aria-hidden="true">${list.slice(0, 3).map((o) => html`<${Logo} r=${o.r} size="xs" key=${o.r.id} />`)}${list.length > 3 && html`<b>+${list.length - 3}</b>`}</span>`}
     </button>`;
   });
   const nx = !dayItems.length && nextAfter(sel); const nxMonth = !rest.length && nextAfter(R.iso(mEnd));
@@ -1518,7 +1519,7 @@ function ListScreen({ ctx }) {
             <div class="fp-sec"><span class="fp-h" id="fp-so">Sort lists</span><div class="seg" role="radiogroup" aria-labelledby="fp-so">${[['date', 'By date'], ['amount', 'By amount'], ['name', 'By name']].map(([id, l]) => html`<button type="button" role="radio" aria-checked=${sort === id} onClick=${() => setSort(id)}>${l}</button>`)}</div></div>
             <div class="row fp-foot"><button type="button" class="link" disabled=${!activeN && sort === 'date'} onClick=${() => { resetF(); setSort('date'); }}>Reset</button><span class="grow"></span><${Btn} sm onClick=${() => { setFOpen(false); if (fBtn.current) fBtn.current.focus(); }}>${`Show ${items.length}`}<//></div>
           </div>`}</div>
-        ${all.length > 0 && html`<div class="seg view-seg" role="radiogroup" aria-label="View">${[['calendar', 'Calendar', 'calendar'], ['list', 'Month', 'range'], ['all', 'List', 'rows']].map(([id, l, ic]) => html`<button role="radio" aria-checked=${view === id} onClick=${() => setView(id)}><${Icon} n=${ic} c="s" /><span class="vs-l">${l}</span></button>`)}</div>`}
+        ${all.length > 0 && html`<div class="seg view-seg" role="radiogroup" aria-label="View">${[['calendar', 'Calendar', 'calendar'], ['list', 'List', 'rows'], ['all', 'All', 'layers']].map(([id, l, ic]) => html`<button role="radio" aria-checked=${view === id} onClick=${() => setView(id)}><${Icon} n=${ic} c="s" /><span class="vs-l">${l}</span></button>`)}</div>`}
       </div>
       ${activeN > 0 && html`<div class="row wrap active-filters" role="group" aria-label="Active filters">${catF !== 'all' && html`<button type="button" class="chip sm" onClick=${() => setCatF('all')} aria-label=${`Remove filter: ${cat(catF).label}`}>${cat(catF).label}<${Icon} n="x" c="xs" /></button>`}${status !== 'all' && html`<button type="button" class="chip sm" onClick=${() => setStatus('all')} aria-label=${`Remove filter: ${status === 'unfinished' ? 'Postponed' : status === 'cancelled' ? 'Cancelled' : 'Next 30 days'}`}>${status === 'unfinished' ? 'Postponed' : status === 'cancelled' ? 'Cancelled' : 'Next 30 days'}<${Icon} n="x" c="xs" /></button>`}<button type="button" class="link small" onClick=${resetF}>Clear filters</button></div>`}
     </div>
