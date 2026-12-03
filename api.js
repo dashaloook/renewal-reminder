@@ -43,5 +43,12 @@
     const err = new Error(data.error || `Something went wrong (${res.status}). Try again.`); err.code = data.code; throw err;
   }
 
-  window.RRApi = { sendReminder, lookupService };
+  // Is the online lookup set up on the server? Asked once per page load; anything but a clear yes means no.
+  let readyP = null;
+  function lookupReady() {
+    if (!readyP) readyP = fetch('/api/lookup_service', { method: 'GET' }).then((r) => (r.ok ? r.json() : {})).then((d) => d.configured === true).catch(() => false);
+    return readyP;
+  }
+
+  window.RRApi = { sendReminder, lookupService, lookupReady };
 })();

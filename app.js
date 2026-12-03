@@ -190,6 +190,12 @@ const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); 
 // The service's official site next to a search suggestion (apple.com ↗). Opens in a new tab without picking the suggestion.
 const SiteLink = ({ t }) => (t && t.site ? html`<a class="lb-site" href=${t.site} target="_blank" rel="noopener" tabindex="-1" title=${`${t.name} — official site`}
   onMouseDown=${(e) => { e.preventDefault(); e.stopPropagation(); }} onClick=${(e) => e.stopPropagation()}>${hostOf(t.site)}<${Icon} n="external" c="xs" /></a>` : null);
+// The online lookup appears only once the server has it set up (ANTHROPIC_API_KEY), never as a feature that can't work.
+function useLookupReady() {
+  const [ok, setOk] = useState(false);
+  useEffect(() => { let on = true; if (window.RRApi && window.RRApi.lookupReady) window.RRApi.lookupReady().then((v) => { if (on) setOk(v); }); return () => { on = false; }; }, []);
+  return ok;
+}
 // The service a reminder is for (same name as a known one), so searching "apple" also finds your iCloud+.
 const tplFor = (r) => R.TEMPLATES.find((t) => t.name.toLowerCase() === String(r.name || '').trim().toLowerCase());
 // Services found on the internet (/api/lookup_service) become templates like the built-in ones, so plans,
@@ -1130,7 +1136,8 @@ function CreateForm({ ctx, editId }) {
   useEffect(() => { const l = leadDays(f.date); const bad = l !== null && (l < 1 ? f.remind !== 0 : (f.remind < 1 || f.remind > l)); if (bad) setF((x) => ({ ...x, remind: fitRemind(pref, x.date) })); }, [f.date, f.remind]);
   const results = q.trim() ? R.TEMPLATES.map((t) => [t, R.tplRank(t, q)]).filter(([, r]) => r < 9).sort((a, b) => a[1] - b[1]).map(([t]) => t) : R.TEMPLATES.filter((t) => t.category === 'subscription').slice(0, 8);
   // Offer the online lookup when what's typed isn't exactly one of the known services.
-  const canLook = q.trim().length >= 2 && !results.some((t) => t.name.toLowerCase() === q.trim().toLowerCase());
+  const lookReady = useLookupReady();
+  const canLook = lookReady && q.trim().length >= 2 && !results.some((t) => t.name.toLowerCase() === q.trim().toLowerCase());
   const manualIdx = results.length + (canLook ? 1 : 0);
   useEffect(() => { try { const n = loading ? null : sessionStorage.getItem('rr-tpl'); if (n && !editId) { sessionStorage.removeItem('rr-tpl'); const t = R.TEMPLATES.find((x) => x.name === n); if (t) applyTpl(t); } } catch (e) { /* ok */ } }, [loading]);
   // From the main search: "Look up “X” online".
@@ -1142,7 +1149,7 @@ function CreateForm({ ctx, editId }) {
   const cancel = useCallback(() => { const leave = () => go(editing ? 'reminders' : 'dashboard'); if (dirty && !done) ctx.confirm({ title: 'Discard this reminder?', body: 'You’ve started filling it in. If you leave now, these changes won’t be saved.', ok: 'Discard', onOk: leave }); else leave(); }, [dirty, done]);
   useEffect(() => { const h = () => cancel(); addEventListener('rr-cancel', h); return () => removeEventListener('rr-cancel', h); }, [cancel]);
   const amountNum = parseFloat(String(f.amount).replace(',', '.'));
-  const amountBad = f.category !== 'document' && f.amount !== '' && (!/^\s*\d+([.,]\d{1,2})?\s*$/.test(String(f.amount)));
+  const amountBad = f.amount !== '' && (!/^\s*\d+([.,]\d{1,2})?\s*$/.test(String(f.amount)));
   const past = f.date && R.daysUntil(f.date) < 0;
   const remindDate = f.date ? R.iso(R.addDays(R.parse(f.date), -f.remind)) : '';
   const submit = (e) => {
@@ -1154,7 +1161,7 @@ function CreateForm({ ctx, editId }) {
     setErrors(er); if (er.link) setMoreOpen(true); if (Object.keys(er).length) { document.getElementById(er.name ? 'f-name' : er.amount ? 'f-amount' : er.date ? 'f-date' : 'f-link').focus(); return; }
     setSaving(true);
     setTimeout(() => {
-      const rec = { ...f, link: normUrl(f.link) || '', id: editing ? editing.id : uid(), name: f.name.trim(), amount: f.category === 'document' ? 0 : (isNaN(amountNum) ? 0 : amountNum), cycle: f.category === 'document' ? 'one-time' : f.cycle,
+      const rec = { ...f, link: normUrl(f.link) || '', id: editing ? editing.id : uid(), name: f.name.trim(), amount: isNaN(amountNum) ? 0 : amountNum, cycle: f.category === 'document' ? 'one-time' : f.cycle,
         plan: f.category !== 'document' && plans && planIdx >= 0 ? plans[planIdx][0] : '', trial: f.category !== 'document' && !!f.trial,
         status: editing ? editing.status : 'active', reason: editing ? editing.reason : '', followUp: editing ? editing.followUp : '', history: editing ? editing.history : [{ type: 'created', date: R.iso(R.today()), text: 'Created' }] };
       ctx.upsert(rec); setSaving(false); setDirty(false);
@@ -1224,7 +1231,7 @@ function CreateForm({ ctx, editId }) {
         </div>` : html`
       <div class="col gap16"><div class="row fsec-top"><h2 class="fsec-h">${isDoc ? 'What expires' : 'What you pay for'}</h2>${!editing && html`<button type="button" class="link small" onClick=${changeSvc}><${Icon} n="chevron-left" c="xs" />Choose another service</button>`}</div>
       <div class="svc-head"><${Logo} r=${{ ...f, name: f.name || '?' }} size="lg" /><div class="grid2 grow">
-        <div class="field"><label for="f-name">Name <span aria-hidden="true">*</span></label><${Clear} show=${!!f.name} label="Clear name" target="f-name" onClear=${() => set('name', '')}><${GrowText} oneLine id="f-name" className=${errors.name ? 'err' : ''} maxlength="80" value=${f.name} required aria-invalid=${!!errors.name} aria-describedby=${errors.name ? 'e-name' : undefined} onInput=${(e) => set('name', e.target.value)} /><//>${errors.name && html`<span class="msg err" id="e-name"><${Icon} n="info" c="xs" />${errors.name}</span>`}${!errors.name && dupName && html`<span class="msg warn"><${Icon} n="info" c="xs" />${`You already have ${dupName}. Add it again only for a separate account or plan.`}</span>`}</div>
+        <div class="field"><label for="f-name">Name <span aria-hidden="true">*</span></label><${Clear} show=${!!f.name} label="Clear name" target="f-name" onClear=${() => set('name', '')}><${GrowText} oneLine id="f-name" className=${errors.name ? 'err' : ''} maxlength="80" value=${f.name} required aria-invalid=${!!errors.name} aria-describedby=${errors.name ? 'e-name' : undefined} onInput=${(e) => set('name', e.target.value)} /><//>${errors.name && html`<span class="msg err" id="e-name"><${Icon} n="info" c="xs" />${errors.name}</span>`}${!errors.name && dupName && html`<span class="msg warn"><${Icon} n="info" c="xs" />${`${dupName} is already in your list.`}</span>`}</div>
         <div class="field"><label for="f-cat">Category</label><select id="f-cat" class="input" value=${f.category} onChange=${(e) => set('category', e.target.value)}>${R.CATEGORIES.map((c) => html`<option value=${c.id}>${c.one}</option>`)}</select></div>
       </div></div></div>
       <section class="fsec" aria-labelledby="s-when"><h2 class="fsec-h" id="s-when">${isDoc ? 'When it expires' : 'When you pay'}</h2>
@@ -1234,8 +1241,8 @@ function CreateForm({ ctx, editId }) {
       ${!isDoc && html`<div class="field"><span class="flabel" id="cy-l">Billing cycle</span><div class="seg cycle-seg" role="radiogroup" aria-labelledby="cy-l">${R.CYCLES.map((c) => html`<button type="button" role="radio" aria-checked=${f.cycle === c.id} onClick=${() => set('cycle', c.id)}>${c.label}</button>`)}</div>
         <select class="input cycle-select" aria-labelledby="cy-l" value=${f.cycle} onChange=${(e) => set('cycle', e.target.value)}>${R.CYCLES.map((c) => html`<option value=${c.id}>${c.label}</option>`)}</select></div>
 `}</section>
-      ${!isDoc && html`<section class="fsec" aria-labelledby="s-price"><h2 class="fsec-h" id="s-price">Price</h2>
-      <div class="field"><label for="f-amount">${trial ? 'Price after the trial (optional)' : 'Amount (optional)'}</label><div class="amount-row"><select class="input cur-select" aria-label="Currency" value=${f.currency} onChange=${(e) => setCur(e.target.value)}>${CURRENCIES.map(([c, sym]) => html`<option value=${c} key=${c}>${sym} ${c}</option>`)}</select><div class="input-wrap grow"><span style=${{ position: 'absolute', left: 16, top: 13 }} class="c2 body-l" aria-hidden="true">${curSym(f.currency)}</span><input id="f-amount" inputmode="decimal" class=${'input' + (errors.amount || amountBad ? ' err' : '')} style=${{ paddingLeft: 32 }} placeholder="0.00" value=${f.amount} aria-invalid=${!!(errors.amount || amountBad)} aria-describedby="e-amount" onInput=${(e) => set('amount', e.target.value)} /></div></div>
+      ${html`<section class="fsec" aria-labelledby="s-price"><h2 class="fsec-h" id="s-price">${isDoc ? 'Cost' : 'Price'}</h2>
+      <div class="field"><label for="f-amount">${trial ? 'Price after the trial (optional)' : isDoc ? 'Fee or payment (optional)' : 'Amount (optional)'}</label><div class="amount-row"><select class="input cur-select" aria-label="Currency" value=${f.currency} onChange=${(e) => setCur(e.target.value)}>${CURRENCIES.map(([c, sym]) => html`<option value=${c} key=${c}>${sym} ${c}</option>`)}</select><div class="input-wrap grow"><span style=${{ position: 'absolute', left: 16, top: 13 }} class="c2 body-l" aria-hidden="true">${curSym(f.currency)}</span><input id="f-amount" inputmode="decimal" class=${'input' + (errors.amount || amountBad ? ' err' : '')} style=${{ paddingLeft: 32 }} placeholder="0.00" value=${f.amount} aria-invalid=${!!(errors.amount || amountBad)} aria-describedby="e-amount" onInput=${(e) => set('amount', e.target.value)} /></div></div>
         ${plans && html`<div class="row wrap plan-chips" role="radiogroup" aria-label=${`${tplData.name} plan`}>${plans.map((p, i) => html`<button type="button" key=${p[0]} class="chip sm" role="radio" aria-checked=${planIdx === i} onClick=${() => pickPlan(p)}>${planIdx === i && html`<${Icon} n="check" c="xs" />`}${p[0]}${' · '}${money(planPrice(p, f.currency), f.currency)}</button>`)}</div>`}
         ${errors.amount || amountBad ? html`<span class="msg err" id="e-amount"><${Icon} n="info" c="xs" />Use numbers only, like 9.99.</span>` : planPriced ? html`<span class="msg hint" id="e-amount">Typical ${`${tplData.name} ${plans[planIdx][0]}`} price. Change it if yours differs.</span>` : priceFromTpl ? html`<span class="msg hint" id="e-amount">Typical ${tplData.name} price. Change it if yours differs.</span>` : plans && f.amount ? html`<span class="msg hint" id="e-amount">Your own price. It’s saved as you typed it.</span>` : null}</div>
       </section>`}
@@ -1300,6 +1307,7 @@ function ListScreen({ ctx }) {
     return o; });
   const todayIso = R.iso(R.today());
   const [sugOpen, setSugOpen] = useState(false);
+  const lookReady = useLookupReady();
   const [q, setQ] = useState(''); const [catF, setCatF] = useState(init.cat || 'all'); const [status, setStatus] = useState(init.filter || 'all'); const [sort, setSort] = useState('date'); const [view, setView] = useState('calendar');
   // Default selection: the focused item's date, else the next day that has something due (so details aren't empty), else today.
   const [sel, setSel] = useState(() => {
@@ -1411,8 +1419,8 @@ function ListScreen({ ctx }) {
       <div class="row scroll-x" role="group" aria-label="Category">${[['all', 'All categories'], ...R.CATEGORIES.map((c) => [c.id, `${c.label} · ${all.filter((r) => r.category === c.id).length}`])].map(([id, l]) => html`<button class="chip" aria-pressed=${catF === id} onClick=${() => setCatF(id)}>${catF === id && html`<${Icon} n="check" c="s" />`}${l}</button>`)}</div>
     </div>
     ${searching && items.length > 0 && html`<div class="row search-head" role="status"><b>${`${items.length} result${items.length === 1 ? '' : 's'} for “${q.trim()}”`}</b><span class="grow"></span><button type="button" class="link" onClick=${() => setQ('')}>Clear search</button></div>`}
-    ${!items.length ? html`<div class="card empty"><span class="ic t-neutral"><${Icon} n="search" /></span><h2 class="h2">Nothing found</h2><p class="c2" style=${{ margin: 0 }}>${q ? `No reminders match “${q.trim()}”. ` : 'No reminders match these filters. '}${newTpls.length ? 'Not added yet?' : searching ? 'Not in our list? Look it up online.' : 'Try another name, or reset filters.'}</p>
-        <div class="row wrap" style=${{ justifyContent: 'center' }}>${newTpls.slice(0, 1).map((t) => html`<${Btn} icon="plus" onClick=${() => { try { sessionStorage.setItem('rr-tpl', t.name); } catch (e) { /* ok */ } go('new'); }}>Add ${t.name}<//>${t.site && html`<a class="btn ghost" href=${t.site} target="_blank" rel="noopener">${hostOf(t.site)}<${Icon} n="external" c="s" /></a>`}`)}${searching && !newTpls.length && term.length >= 2 && html`<${Btn} icon="search" onClick=${() => { try { sessionStorage.setItem('rr-lookup', q.trim()); } catch (e) { /* ok */ } go('new'); }}>${`Look up “${q.trim()}” online`}<//>`}<${Btn} v="secondary" icon="reset" onClick=${resetF}>${searching ? 'Clear search' : 'Reset filters'}<//></div></div>`
+    ${!items.length ? html`<div class="card empty"><span class="ic t-neutral"><${Icon} n="search" /></span><h2 class="h2">Nothing found</h2><p class="c2" style=${{ margin: 0 }}>${q ? `No reminders match “${q.trim()}”. ` : 'No reminders match these filters. '}${newTpls.length ? 'Not added yet?' : searching && lookReady ? 'Not in our list? Look it up online.' : 'Try another name, or reset filters.'}</p>
+        <div class="row wrap" style=${{ justifyContent: 'center' }}>${newTpls.slice(0, 1).map((t) => html`<${Btn} icon="plus" onClick=${() => { try { sessionStorage.setItem('rr-tpl', t.name); } catch (e) { /* ok */ } go('new'); }}>Add ${t.name}<//>${t.site && html`<a class="btn ghost" href=${t.site} target="_blank" rel="noopener">${hostOf(t.site)}<${Icon} n="external" c="s" /></a>`}`)}${lookReady && searching && !newTpls.length && term.length >= 2 && html`<${Btn} icon="search" onClick=${() => { try { sessionStorage.setItem('rr-lookup', q.trim()); } catch (e) { /* ok */ } go('new'); }}>${`Look up “${q.trim()}” online`}<//>`}<${Btn} v="secondary" icon="reset" onClick=${resetF}>${searching ? 'Clear search' : 'Reset filters'}<//></div></div>`
     : view === 'calendar' && !searching ? calendar
     : groups.map(([g, rs]) => html`<section class="card list-card" aria-label=${g} key=${g}><div class="group-h">${g}<span class="c3" style=${{ fontWeight: 400 }}>${rs.length}</span></div>${rs.map((r) => html`<${Row} r=${r} ctx=${ctx} key=${r.id} />`)}</section>`)}`;
 }
