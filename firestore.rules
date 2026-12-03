@@ -34,7 +34,7 @@ service cloud.firestore {
                                                    'status', 'reason', 'followUp', 'tone', 'history', 'emailedOn', 'updatedAt', 'currency',
                                                    'plan', 'trial', 'since'])
           // since = when the person started using it (optional, YYYY-MM-DD)
-          && (!('since' in request.resource.data) || (request.resource.data.since is string && request.resource.data.since.size() == 10))
+          && (!('since' in request.resource.data) || (request.resource.data.since is string && request.resource.data.since.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
           // plan = the service's plan, e.g. "Family"; trial = the date is when a free trial turns paid
           && (!('plan' in request.resource.data) || (request.resource.data.plan is string && request.resource.data.plan.size() <= 40))
           && (!('trial' in request.resource.data) || request.resource.data.trial is bool)
