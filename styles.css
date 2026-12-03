@@ -831,3 +831,32 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 /* View switcher: Calendar · Month · All. Icons + words on wide screens; icons only on phones (words stay for screen readers) */
 .view-seg button{display:inline-flex;align-items:center;gap:6px}
 @media (max-width:600px){.view-seg .vs-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}}
+
+/* Filter bar v2 (Rocket Money, Monarch, Copilot, PayPal): search · Filters (count) · view — one stable row.
+   Category, status and sort live in the Filters panel; active filters show as removable chips. */
+.search-ic{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:inline-flex;pointer-events:none}
+.filters-anchor{position:relative;flex:none}
+.filters-btn{height:44px;gap:8px}
+.filters-btn.on{border-color:var(--brand);color:var(--brand);background:var(--brand-subtle)}
+.f-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--brand);color:#fff;font-size:12px;font-weight:600}
+.filters-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:40;width:min(440px,calc(100vw - 32px));display:flex;flex-direction:column;gap:18px;padding:20px;background:var(--surface);border:1px solid var(--muted);border-radius:16px;box-shadow:var(--shadow-m);animation:rr-up .18s var(--ease-out)}
+.fp-sec{display:flex;flex-direction:column;gap:10px}
+.fp-h{font-size:13px;font-weight:600;color:var(--text-2)}
+.fp-sec .seg{width:100%}
+.fp-sec .seg button{flex:1;white-space:nowrap}
+.fp-foot{align-items:center;padding-top:14px;border-top:1px solid var(--muted)}
+.active-filters{gap:8px;align-items:center;margin-top:4px}
+.active-filters .chip .icon{margin-left:2px}
+.filters-row{flex-wrap:nowrap}
+@media (max-width:600px){
+  .filters-btn span:not(.f-count){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .filters-btn{padding:0 12px}
+  .filters-panel{position:fixed;left:16px;right:16px;top:auto;bottom:calc(76px + env(safe-area-inset-bottom));width:auto;max-height:70vh;overflow:auto}
+}
+@media (max-width:600px){
+  .filters-card .filters-row{flex-wrap:wrap;gap:10px}
+  .filters-card .filters-row>.grow{order:0;flex:1 1 100%}
+  .filters-card .filters-anchor{order:1}
+  .filters-card .filters-row>.view-seg{order:2;margin-left:auto}
+}
+.drawer-foot.calm{gap:6px}

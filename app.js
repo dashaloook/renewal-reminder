@@ -97,6 +97,8 @@ const P = {
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
   'circle-check': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  rows: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M21 9H3"/><path d="M21 15H3"/>',
+  filter: '<path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/>',
   range: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M17 14h-6"/><path d="M13 18H7"/>',
 };
 // Every group of choices (role="radiogroup": chips, tabs, plans…) works like real radio buttons (WAI-ARIA):
@@ -921,6 +923,10 @@ function Row({ r, ctx, isNew }) {
 // ---------- Drawer ----------
 function Drawer({ r, ctx, onClose }) {
   const ref = useOverlay(onClose); const n = R.daysUntil(r.date);
+  // Ask "keep or cancel?" only when it's time to decide: a postponed decision, or the charge is inside the reminder window.
+  // Months away there is nothing to decide, so the panel says when we'll ask instead.
+  const decideNow = r.status === 'unfinished' || (r.status !== 'kept' && n <= Math.max(Number(r.remind) || 0, 7));
+  const remindOn = (() => { const d = R.iso(R.addDays(R.parse(r.date), -(Number(r.remind) || 0))); return R.daysUntil(d) < 0 ? R.iso(R.today()) : d; })();
   const [mail, setMail] = useState({ s: 'idle', msg: '' });
   const sendTest = async () => {
     setMail({ s: 'sending', msg: '' });
@@ -964,9 +970,11 @@ function Drawer({ r, ctx, onClose }) {
       <div class="col gap12"><b>History</b>${[...r.history].reverse().map((h) => html`<div class="row gap12"><span class="logo sm" style=${{ background: 'var(--subtle)', color: 'var(--text-2)' }}><${Icon} n=${{ created: 'calendar-plus', reminded: 'bell-ring', postponed: 'hourglass', cancelled: 'circle-x', kept: 'circle-check', edited: 'pencil' }[h.type] || 'info'} c="xs" /></span><div><div>${h.text}</div><div class="small c3">${fmt(h.date)}</div></div></div>`)}</div>
       <button type="button" class="link danger-link" onClick=${() => ctx.confirm({ title: `Delete the ${r.name} reminder?`, body: `This removes the reminder, its note and history from Renewal Reminder. It doesn’t cancel your ${r.name} subscription.`, tip: 'Stopped paying? Use “I cancelled it” instead — it keeps the history.', ok: 'Delete reminder', danger: true, onOk: () => ctx.remove(r.id) })}><${Icon} n="trash" c="s" />Delete reminder</button>
     </div>
-    ${r.status !== 'cancelled' && html`<div class="drawer-foot" role="group" aria-labelledby="dr-q"><span class="small c2" id="dr-q">What did you decide?</span>
+    ${r.status !== 'cancelled' && (decideNow ? html`<div class="drawer-foot" role="group" aria-labelledby="dr-q"><span class="small c2" id="dr-q">What did you decide?</span>
       <div class="row gap8"><${Btn} icon="check" full onClick=${() => { ctx.decide(r.id, 'kept'); onClose(); }}>Keep it<//><${Btn} v="secondary" icon="x" full onClick=${() => { ctx.decide(r.id, 'cancelled'); onClose(); }}>I cancelled it<//></div>
-      <${Btn} v="ghost" icon="hourglass" full onClick=${() => { onClose(); ctx.openLater(r.id); }}>Decide later<//></div>`}
+      <${Btn} v="ghost" icon="hourglass" full onClick=${() => { onClose(); ctx.openLater(r.id); }}>Decide later<//></div>`
+    : html`<div class="drawer-foot calm"><span class="small c2 row gap8 ic-top"><span class="msg-ic"><${Icon} n=${r.status === 'kept' ? 'circle-check' : 'clock'} c="xs" /></span>${r.status === 'kept' ? `You’re keeping it. We’ll remind you again before the next charge.` : `Nothing to decide yet. We’ll remind you on ${fmt(remindOn)}.`}</span>
+      <button type="button" class="link small" style=${{ alignSelf: 'flex-start' }} onClick=${() => { ctx.decide(r.id, 'cancelled'); onClose(); }}>Already cancelled it?</button></div>`)}
   </div>`;
 }
 
@@ -1366,6 +1374,12 @@ function ListScreen({ ctx }) {
   const [sugOpen, setSugOpen] = useState(false);
   const lookReady = useLookupReady();
   const [webL, setWebL] = useState({ q: '', items: [] });
+  const [fOpen, setFOpen] = useState(false); const fRef = useRef(null); const fBtn = useRef(null);
+  useEffect(() => { if (!fOpen) return undefined;
+    const out = (e) => { if (fRef.current && !fRef.current.contains(e.target) && !(fBtn.current && fBtn.current.contains(e.target))) setFOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') { setFOpen(false); if (fBtn.current) fBtn.current.focus(); } };
+    document.addEventListener('pointerdown', out); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', esc); }; }, [fOpen]);
   const [q, setQ] = useState(''); const [catF, setCatF] = useState(init.cat || 'all'); const [status, setStatus] = useState(init.filter || 'all'); const [sort, setSort] = useState('date'); const [view, setView] = useState('calendar');
   // Default selection: the focused item's date, else the next day that has something due (so details aren't empty), else today.
   const [sel, setSel] = useState(() => {
@@ -1379,6 +1393,7 @@ function ListScreen({ ctx }) {
   const all = ctx.state.reminders;
   const counts = { unfinished: all.filter((r) => r.status === 'unfinished').length, next30: all.filter((r) => r.status !== 'cancelled' && R.daysUntil(r.date) >= 0 && R.daysUntil(r.date) <= 30).length, cancelled: all.filter((r) => r.status === 'cancelled').length };
   const hit = (r, k) => (r.name + ' ' + (r.note || '')).toLowerCase().includes(k) || (tplFor(r) ? R.tplRank(tplFor(r), k) < 9 : false);
+  const activeN = (catF !== 'all' ? 1 : 0) + (status !== 'all' ? 1 : 0);
   const statusOk = (r) => status === 'all' || (status === 'unfinished' && r.status === 'unfinished') || (status === 'cancelled' && r.status === 'cancelled') || (status === 'next30' && r.status !== 'cancelled' && R.daysUntil(r.date) >= 0 && R.daysUntil(r.date) <= 30);
   let items = all.filter((r) => (catF === 'all' || r.category === catF) && (!q.trim() || hit(r, q.trim().toLowerCase())) && statusOk(r));
   const term = q.trim().toLowerCase(); const searching = !!term;
@@ -1485,18 +1500,23 @@ function ListScreen({ ctx }) {
     <div class="card col filters-card" role="search">
       <div class="row gap12 filters-row">
         <div class="grow" style=${{ position: 'relative' }}><label for="ls" class="sr-only">Search reminders</label><${Clear} single show=${!!q} label="Clear search" target="ls" onClear=${() => setQ('')}><input id="ls" class="input" style=${{ height: 44, paddingLeft: 42 }} placeholder="Search by name or note" value=${q} role="combobox" aria-expanded=${sugOpen && sugs.length > 0} aria-controls="ls-sug" aria-autocomplete="list" autocomplete="off"
-          onInput=${(e) => { setQ(e.target.value); setSugOpen(true); }} onClick=${() => setSugOpen(true)} onBlur=${() => setTimeout(() => setSugOpen(false), 150)} onKeyDown=${(e) => { if (e.key === 'Escape') setSugOpen(false); if (e.key === 'Enter') { e.preventDefault(); setSugOpen(false); e.target.blur(); } }} /><//><span class="c3" style=${{ position: 'absolute', left: 13, top: 12 }}><${Icon} n="search" /></span>
+          onInput=${(e) => { setQ(e.target.value); setSugOpen(true); }} onClick=${() => setSugOpen(true)} onBlur=${() => setTimeout(() => setSugOpen(false), 150)} onKeyDown=${(e) => { if (e.key === 'Escape') setSugOpen(false); if (e.key === 'Enter') { e.preventDefault(); setSugOpen(false); e.target.blur(); } }} /><//><span class="c3 search-ic" aria-hidden="true"><${Icon} n="search" /></span>
           ${sugOpen && sugs.length > 0 && html`<div class="listbox" id="ls-sug" role="listbox" aria-label="Suggestions">
             ${mine.length > 0 && html`<div class="lb-h" aria-hidden="true">Your reminders</div>`}
             ${mine.map((r) => html`<div class="option" role="option" aria-selected="false" key=${r.id} onMouseDown=${(e) => { e.preventDefault(); setSugOpen(false); ctx.openDrawer(r.id); }}><${Logo} r=${r} size="sm" /><span class="grow" style=${{ minWidth: 0 }}><b>${r.name}</b><span class="small c3" style=${{ display: 'block' }}>${r.amount ? rMoney(r) + ' · ' : ''}${r.status === 'cancelled' ? 'cancelled' : (r.category === 'document' ? 'expires ' : 'renews ') + fmt(r.date)}</span></span><${Icon} n="chevron-right" c="s" /></div>`)}
             ${newTpls.length > 0 && html`<div class="lb-h" aria-hidden="true">Add a new reminder</div>`}
             ${newTpls.map((t) => html`<div class="option" role="option" aria-selected="false" key=${t.name} onMouseDown=${(e) => { e.preventDefault(); try { sessionStorage.setItem('rr-tpl', t.name); } catch (er) { /* ok */ } go('new'); }}><${Logo} r=${t} size="sm" /><span class="grow"><b>Add ${t.name}</b><span class="small c3" style=${{ display: 'block' }}>${R.priceOf(t, CUR) ? money(R.priceOf(t, CUR)) + ' / ' + cyc(t.cycle).per : cat(t.category).one}${t.site ? ' · ' : ''}<${SiteLink} t=${t} /></span></span><${Icon} n="plus" c="s" /></div>`)}
           </div>`}</div>
-        <div class="seg scroll-x" role="radiogroup" aria-label="Status">${[['all', 'All'], ['unfinished', `Unfinished · ${counts.unfinished}`], ['next30', `Next 30 days · ${counts.next30}`], ['cancelled', `Cancelled · ${counts.cancelled}`]].map(([id, l]) => html`<button role="radio" aria-checked=${status === id} onClick=${() => setStatus(id)} style=${{ whiteSpace: 'nowrap' }}>${l}</button>`)}</div>
-        ${view === 'list' && html`<label class="row c2" style=${{ gap: 6 }}><span class="small">Sort</span><select class="input" style=${{ height: 44, width: 'auto' }} value=${sort} onChange=${(e) => setSort(e.target.value)}><option value="date">Date</option><option value="amount">Amount</option><option value="name">Name</option></select></label>`}
-        ${all.length > 0 && html`<div class="seg view-seg" role="radiogroup" aria-label="View">${[['calendar', 'Calendar', 'calendar'], ['list', 'Month', 'list'], ['all', 'All', 'dashboard']].map(([id, l, ic]) => html`<button role="radio" aria-checked=${view === id} onClick=${() => setView(id)}><${Icon} n=${ic} c="s" /><span class="vs-l">${l}</span></button>`)}</div>`}
+        <div class="filters-anchor"><button type="button" class=${'btn secondary filters-btn' + (activeN ? ' on' : '')} ref=${fBtn} aria-expanded=${fOpen} aria-controls="filters-panel" onClick=${() => setFOpen(!fOpen)}><${Icon} n="filter" c="s" /><span>Filters</span>${activeN > 0 && html`<span class="f-count">${activeN}</span>`}</button>
+          ${fOpen && html`<div class="filters-panel" id="filters-panel" role="dialog" aria-label="Filters" ref=${fRef}>
+            <div class="fp-sec"><span class="fp-h" id="fp-cat">Category</span><div class="row wrap" role="group" aria-label="Category" style=${{ gap: 8 }}>${[['all', 'All categories'], ...R.CATEGORIES.map((c) => [c.id, `${c.label} · ${catCount(c.id)}`])].map(([id, l]) => html`<button type="button" class="chip sm" aria-pressed=${catF === id} disabled=${id !== 'all' && catF !== id && !catCount(id)} onClick=${() => setCatF(id)}>${catF === id && html`<${Icon} n="check" c="xs" />`}${l}</button>`)}</div></div>
+            <div class="fp-sec"><span class="fp-h" id="fp-st">Status</span><div class="seg" role="radiogroup" aria-labelledby="fp-st">${[['all', 'All'], ['unfinished', `Postponed · ${counts.unfinished}`], ['cancelled', `Cancelled · ${counts.cancelled}`]].map(([id, l]) => html`<button type="button" role="radio" aria-checked=${status === id} onClick=${() => setStatus(id)}>${l}</button>`)}</div></div>
+            <div class="fp-sec"><span class="fp-h" id="fp-so">Sort lists</span><div class="seg" role="radiogroup" aria-labelledby="fp-so">${[['date', 'By date'], ['amount', 'By amount'], ['name', 'By name']].map(([id, l]) => html`<button type="button" role="radio" aria-checked=${sort === id} onClick=${() => setSort(id)}>${l}</button>`)}</div></div>
+            <div class="row fp-foot"><button type="button" class="link" disabled=${!activeN && sort === 'date'} onClick=${() => { resetF(); setSort('date'); }}>Reset</button><span class="grow"></span><${Btn} sm onClick=${() => { setFOpen(false); if (fBtn.current) fBtn.current.focus(); }}>${`Show ${items.length}`}<//></div>
+          </div>`}</div>
+        ${all.length > 0 && html`<div class="seg view-seg" role="radiogroup" aria-label="View">${[['calendar', 'Calendar', 'calendar'], ['list', 'Month', 'range'], ['all', 'List', 'rows']].map(([id, l, ic]) => html`<button role="radio" aria-checked=${view === id} onClick=${() => setView(id)}><${Icon} n=${ic} c="s" /><span class="vs-l">${l}</span></button>`)}</div>`}
       </div>
-      <div class="row scroll-x" role="group" aria-label="Category">${[['all', 'All categories'], ...R.CATEGORIES.map((c) => [c.id, `${c.label} · ${catCount(c.id)}`])].map(([id, l]) => html`<button class="chip" aria-pressed=${catF === id} onClick=${() => setCatF(id)}>${catF === id && html`<${Icon} n="check" c="s" />`}${l}</button>`)}</div>
+      ${activeN > 0 && html`<div class="row wrap active-filters" role="group" aria-label="Active filters">${catF !== 'all' && html`<button type="button" class="chip sm" onClick=${() => setCatF('all')} aria-label=${`Remove filter: ${cat(catF).label}`}>${cat(catF).label}<${Icon} n="x" c="xs" /></button>`}${status !== 'all' && html`<button type="button" class="chip sm" onClick=${() => setStatus('all')} aria-label=${`Remove filter: ${status === 'unfinished' ? 'Postponed' : status === 'cancelled' ? 'Cancelled' : 'Next 30 days'}`}>${status === 'unfinished' ? 'Postponed' : status === 'cancelled' ? 'Cancelled' : 'Next 30 days'}<${Icon} n="x" c="xs" /></button>`}<button type="button" class="link small" onClick=${resetF}>Clear filters</button></div>`}
     </div>
     ${searching && items.length > 0 && html`<div class="row search-head" role="status"><b>${`${items.length} result${items.length === 1 ? '' : 's'} for “${q.trim()}”`}</b><span class="grow"></span><button type="button" class="link" onClick=${() => setQ('')}>Clear search</button></div>`}
     ${!items.length ? html`<div class="card empty"><span class="ic t-neutral"><${Icon} n="search" /></span><h2 class="h2">Nothing found</h2><p class="c2" style=${{ margin: 0 }}>${q ? `No reminders match “${q.trim()}”. ` : 'No reminders match these filters. '}${newTpls.length ? 'Not added yet?' : webTop ? 'Found it on the internet:' : searching && lookReady ? 'Not in our list? Look it up online.' : 'Try another name, or reset filters.'}</p>

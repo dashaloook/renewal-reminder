@@ -146,7 +146,7 @@ def test_form_explains_missing_fields(page: Page, base_url, errors):
 
 def test_keep_it_then_undo(page: Page, base_url, errors):
     start_demo(page, base_url)
-    add_reminder(page, "QA Keep").get_by_role("button", name="Go to my list").click()
+    add_reminder(page, "QA Keep", days=5).get_by_role("button", name="Go to my list").click()   # inside the 7-day reminder window
     drawer = open_details(page, "QA Keep")
     drawer.get_by_role("button", name="Keep it").click()
     expect(page.get_by_role("button", name="Undo")).to_be_visible()
@@ -158,7 +158,7 @@ def test_keep_it_then_undo(page: Page, base_url, errors):
 
 def test_decide_later_moves_to_unfinished(page: Page, base_url, errors):
     start_demo(page, base_url)
-    add_reminder(page, "QA Later", days=25).get_by_role("button", name="Go to my list").click()
+    add_reminder(page, "QA Later", days=5).get_by_role("button", name="Go to my list").click()
     drawer = open_details(page, "QA Later")
     drawer.get_by_role("button", name="Decide later").click()
     later = page.get_by_role("dialog", name="Decide later")
@@ -382,7 +382,7 @@ def test_delete_confirmation_has_centred_icon_and_title(page: Page, base_url, er
 def test_dashboard_charts_open_the_calendar(page: Page, base_url, errors):
     start_demo(page, base_url)
     page.locator(".cb-row", has_text="Insurance").click()
-    expect(page.locator('[aria-label="Category"] .chip[aria-pressed=true]')).to_contain_text("Insurance")
+    expect(page.get_by_role("group", name="Active filters")).to_contain_text("Insurance")
     expect(page.locator(".cal-name")).not_to_contain_text("Nothing due")          # opens on its next payment
     page.goto(base_url + "/#/dashboard")
     month = page.locator(".mb-col").nth(3)
@@ -739,6 +739,8 @@ def test_dashboard_view_all_opens_the_all_tab(page: Page, base_url, errors):
     page.goto(base_url + "/#/dashboard")
     page.locator("a.ud-all").click()
     expect(page).to_have_url(re.compile(r"#/reminders$"))
+    expect(page.locator(".active-filters")).to_have_count(0)                  # no filter on: everything is shown
+    page.get_by_role("button", name="Filters").click()
     expect(page.get_by_role("radiogroup", name="Status").get_by_role("radio", name="All")).to_have_attribute("aria-checked", "true")
 
 
@@ -757,18 +759,24 @@ def test_after_editing_the_list_opens_on_today(page: Page, base_url, errors):
 def test_all_view_and_month_counts(page: Page, base_url, errors):
     start_demo(page, base_url)
     page.goto(base_url + "/#/reminders")
+    page.get_by_role("button", name="Filters").click()
     chips = page.get_by_role("group", name="Category")
     count = lambda: int(chips.get_by_role("button", name=re.compile("^Documents · ")).inner_text().split("·")[1])
     in_month = count()                                                          # documents due this month
-    page.get_by_role("radiogroup", name="View").get_by_role("radio", name="All").click()
+    page.get_by_role("radiogroup", name="View").get_by_role("radio", name="List").click()
     expect(page.locator("#al-h")).to_have_text("All reminders")
     rows = page.locator(".rrow").count()
     expect(page.locator(".month-bar")).to_contain_text(f"{rows} reminders")    # every reminder, not just this month
-    expect(page.locator(".month-bar")).to_contain_text("/ month")
+    if not page.get_by_role("group", name="Category").count():
+        page.get_by_role("button", name="Filters").click()
     assert count() >= in_month
     chips.get_by_role("button", name=re.compile("^Documents · ")).click()
     expect(page.locator(".rrow")).to_have_count(count())                       # the chip number matches what's shown
-
+    page.keyboard.press("Escape")
+    chip = page.get_by_role("group", name="Active filters").get_by_role("button", name=re.compile("Documents"))
+    expect(chip).to_be_visible()                                               # active filter as a removable chip
+    chip.click()
+    expect(page.locator(".active-filters")).to_have_count(0)
 
 def test_day_heading_says_today(page: Page, base_url, errors):
     start_demo(page, base_url)
@@ -793,3 +801,12 @@ def test_logo_from_the_internet_and_using_since(page: Page, base_url, errors):
     expect(row_.locator(".brand-logo img")).to_have_attribute("src", re.compile("favicons\\?domain=lifecell.ua"))   # same on every device
     drawer = open_details(page, "lifecell")
     expect(drawer).to_contain_text("Using since")
+
+
+def test_no_decision_asked_months_before_the_charge(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    add_reminder(page, "QA Far Renewal", days=90).get_by_role("button", name="Go to my list").click()
+    drawer = open_details(page, "QA Far Renewal")
+    expect(drawer.get_by_role("button", name="Keep it")).to_have_count(0)
+    expect(drawer).to_contain_text("Nothing to decide yet")
+    expect(drawer.get_by_role("button", name="Already cancelled it?")).to_be_visible()
