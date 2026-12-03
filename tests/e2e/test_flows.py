@@ -693,3 +693,20 @@ def test_list_view_shows_one_month_with_arrows(page: Page, base_url, errors):
     expect(page.locator(".rrow", has_text="Spotify Family")).to_have_count(1)  # monthly: appears every month
     page.get_by_role("button", name="Go to today").click()
     expect(title).to_contain_text(now.strftime("%B"))
+
+
+def test_free_internet_search_suggests_real_services(page: Page, base_url, errors):
+    found = '{"ok": true, "results": [{"name": "Mobbin", "site": "https://mobbin.com"}, {"name": "Mobbing Madrid", "site": "https://mobbingmadrid.org"}]}'
+    page.route("**/api/lookup_service?q=*", lambda r: r.fulfill(status=200, content_type="application/json", body=found))
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/new")
+    page.locator("#tpl").fill("Mobbin")
+    option = page.get_by_role("option", name=re.compile("^Mobbin mobbin.com"))
+    expect(option).to_be_visible()
+    expect(option.locator("a.lb-site")).to_have_attribute("href", "https://mobbin.com")
+    option.click()
+    expect(page.locator("#f-name")).to_have_value("Mobbin")
+    expect(page.locator(".svc-head .brand-logo img")).to_have_attribute("src", re.compile("favicons\\?domain=mobbin.com"))
+    page.goto(base_url + "/#/reminders")                                       # the main search offers it too
+    page.locator("#ls").fill("Mobbin Madrid")
+    expect(page.get_by_role("button", name="Add Mobbin")).to_be_visible()

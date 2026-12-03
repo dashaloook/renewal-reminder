@@ -1,4 +1,11 @@
-"""POST /api/lookup_service — looks a subscription service up on the internet (Claude + web search).
+"""/api/lookup_service — finds a service on the internet.
+
+GET ?q=Mobbin  →  {"ok": true, "results": [{"name": "Mobbin", "site": "https://mobbin.com"}, …]}
+  Free: names and official sites from Clearbit's public company autocomplete (no key, no sign-in).
+  The app shows each with its site's icon so people can recognise the right one. Rate-limited per IP, cached.
+GET (no q)     →  {"configured": bool}: whether the paid lookup below is set up.
+
+POST: looks a subscription service up on the internet (Claude + web search), with prices.
 
 Body: {"query": "Mobbin", "currency": "UAH"}  →  {"ok": true, "service": {...}, "cached": bool}
 service = {name, site, cancelUrl, category, plans: [{name, price, currency, cycle}], note, source}
@@ -186,14 +193,72 @@ class Store:
         return (vals + [0, 0])[0], (vals + [0, 0])[1]
 
 
-def process(method, headers, raw_body, env=None, lookup_fn=None, store=None, claude_fn=None, now=None):
+# ---------- free search (no key) ----------
+FREE_URL = "https://autocomplete.clearbit.com/v1/companies/suggest?query="
+DOMAIN_RE = re.compile(r"^(?=.{4,100}$)([a-z0-9-]+\.)+[a-z]{2,24}$")
+FREE_LIMIT, FREE_WINDOW = 30, 60   # searches per minute per IP (best effort, per server instance)
+_free_hits, _free_cache = {}, {}
+
+
+def _free_limited(ip, now=None):
+    import time
+    now = now or time.time()
+    recent = [t for t in _free_hits.get(ip, []) if now - t < FREE_WINDOW]
+    limited = len(recent) >= FREE_LIMIT
+    if not limited:
+        recent.append(now)
+    _free_hits[ip] = recent
+    return limited
+
+
+def _fetch_json(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "renewal-reminder/1.0", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=6) as res:
+        return json.loads(res.read(200000) or b"[]")
+
+
+def free_search(q, fetch_fn=None):
+    """Up to 4 companies matching the name: [{name, site}], best match first; same query → cached."""
+    key = q.lower()
+    if key in _free_cache:
+        return _free_cache[key]
+    raw = (fetch_fn or _fetch_json)(FREE_URL + urllib.parse.quote(q))
+    out, seen = [], set()
+    for c in raw if isinstance(raw, list) else []:
+        name = str((c or {}).get("name") or "").strip()[:80]
+        domain = str((c or {}).get("domain") or "").strip().lower()
+        if not name or not DOMAIN_RE.match(domain) or domain in seen:
+            continue
+        seen.add(domain)
+        out.append({"name": name, "site": f"https://{domain}"})
+        if len(out) == 4:
+            break
+    if len(_free_cache) > 2000:
+        _free_cache.clear()
+    _free_cache[key] = out
+    return out
+
+
+def process(method, headers, raw_body, env=None, lookup_fn=None, store=None, claude_fn=None, now=None, query=None, ip=None, fetch_fn=None):
     """Pure request logic: returns (status, json_dict)."""
     env = os.environ if env is None else env
     now = now or dt.datetime.now(dt.timezone.utc)
     if method == "OPTIONS":
         return 204, {}
-    if method == "GET":  # lets the app show the online lookup only once it is set up (says nothing secret)
-        return 200, {"configured": bool(env.get("ANTHROPIC_API_KEY", "").strip() and env.get("FIREBASE_SERVICE_ACCOUNT", "").strip())}
+    if method == "GET":
+        q = (query or {}).get("q", "")
+        if not q:  # is the paid lookup set up? (says nothing secret)
+            return 200, {"configured": bool(env.get("ANTHROPIC_API_KEY", "").strip() and env.get("FIREBASE_SERVICE_ACCOUNT", "").strip()), "free": True}
+        q = q.strip()
+        if not (2 <= len(q) <= 60):
+            return 400, {"error": "Type 2–60 characters."}
+        if _free_limited(ip or "unknown"):
+            return 429, {"error": "Too many searches. Wait a minute and try again.", "code": "limit"}
+        try:
+            return 200, {"ok": True, "results": free_search(q, fetch_fn)}
+        except Exception as e:
+            print(f"[lookup] free search failed: {type(e).__name__}")
+            return 200, {"ok": True, "results": []}
     if method != "POST":
         return 405, {"error": "Use POST."}
     if len(raw_body or b"") > MAX_BODY:
@@ -269,7 +334,9 @@ class handler(BaseHTTPRequestHandler):
     def _run(self):
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(min(length, MAX_BODY + 1)) if length else b""
-        status, out = process(self.command, self.headers, raw)
+        qs = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+        ip = (self.headers.get("x-forwarded-for") or self.client_address[0] or "").split(",")[0].strip()
+        status, out = process(self.command, self.headers, raw, query=qs, ip=ip)
         print(f"[lookup] {self.command} -> {status} {out.get('code') or out.get('error') or ('cached' if out.get('cached') else 'ok')}")
         body = b"" if status == 204 else json.dumps(out, ensure_ascii=False).encode()
         self.send_response(status)

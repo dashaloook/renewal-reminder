@@ -52,10 +52,26 @@ class Dev(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _lookup(self):
+        import urllib.parse
+        sys.path.insert(0, os.path.join(ROOT, "api"))
+        import lookup_service as lk
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(min(length, lk.MAX_BODY + 1)) if length else b""
+        qs = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+        status, out = lk.process(self.command, self.headers, raw, env=ENV, query=qs, ip=self.client_address[0])
+        body = b"" if status == 204 else __import__("json").dumps(out, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(body)
+
     def _route(self, fallback):
         path = self.path.split("?")[0]
         if path.rstrip("/") == "/api/send_reminder":
             return self._api()
+        if path.rstrip("/") == "/api/lookup_service":
+            return self._lookup()
         if os.path.basename(path) in PRIVATE or path.startswith("/.") or "/." in path:
             self.send_error(404)
             return
