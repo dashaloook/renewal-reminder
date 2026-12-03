@@ -802,3 +802,4 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 .switch:checked{background:var(--brand)}
 .switch:checked::after{transform:translateX(18px)}
 .switch:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.toast.error>.icon:first-child{color:#FF9B8F}

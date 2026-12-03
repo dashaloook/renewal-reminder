@@ -218,7 +218,10 @@ function App() {
     try { const d = await cloud.load(u.uid); markSynced(d); cloudReady.current = true; setState((x) => (isCloud(x.account) ? { ...x, ...cloudFields(d), user: u, loadFail: false } : x)); }
     catch (e) { setState((x) => ({ ...x, loadFail: true })); }
   }) : undefined, []);
-  const saveFailed = () => { if (!saveErr.current) { saveErr.current = true; showToast('Couldn’t save to your account', 'Check your connection. Changes stay on this device and sync when you’re back online.', null); } };
+  // The message matches the cause: no connection, or the account refused the change (it isn't the person's connection then).
+  const saveFailed = (e) => { if (!saveErr.current) { saveErr.current = true; const denied = e && e.code === 'permission-denied';
+    console.error('[sync] save failed', e && (e.code || e.message));
+    showToast('Couldn’t save to your account', denied ? 'Your account didn’t accept this change. It’s kept on this device. Reload the page and try again; if it keeps happening, tell us.' : 'Check your connection. Changes stay on this device and sync when you’re back online.', null, null, 'error'); } };
   // Save settings/stats (debounced).
   useEffect(() => {
     if (!cloud || !cloudUid || !state.authed || !cloudReady.current) return;
@@ -306,8 +309,8 @@ function App() {
   const update = (fn) => setState((s) => ({ ...s, ...fn(s) }));
 
   // reopen = the reminder whose details were open when the action happened; Undo opens it again.
-  const showToast = (title, desc, undoSnapshot, reopen) => {
-    const id = uid(); setToast({ id, title, desc, undo: undoSnapshot, reopen: reopen || null });
+  const showToast = (title, desc, undoSnapshot, reopen, kind) => {
+    const id = uid(); setToast({ id, title, desc, undo: undoSnapshot, reopen: reopen || null, kind: kind || 'ok' });
     setTimeout(() => setToast((t) => (t && t.id === id ? null : t)), 6000);
   };
   // Undo puts you back where you were: the change is reverted, and if you acted from a reminder's
@@ -445,7 +448,7 @@ function App() {
     ${confirm && html`<${Confirm} ...${confirm} onClose=${() => setConfirm(null)} />`}
     ${delAccount && R.CLOUD_ACCOUNT && html`<${DeleteAccount} ctx=${ctx} count=${state.reminders.length} onDelete=${deleteAccount} onClose=${() => setDelAccount(false)} />`}
     <div aria-live="polite" class="sr-only">${toast ? toast.title : ''}</div>
-    ${toast && html`<div class="toast" role="status"><${Icon} n="circle-check" /><div class="grow"><div style=${{ fontWeight: 600 }}>${toast.title}</div><div class="small" style=${{ color: 'var(--accent-text)' }}>${toast.desc}</div></div>
+    ${toast && html`<div class=${'toast' + (toast.kind === 'error' ? ' error' : '')} role=${toast.kind === 'error' ? 'alert' : 'status'}><${Icon} n=${toast.kind === 'error' ? 'alert' : 'circle-check'} /><div class="grow"><div style=${{ fontWeight: 600 }}>${toast.title}</div><div class="small" style=${{ color: 'var(--accent-text)' }}>${toast.desc}</div></div>
       ${toast.undo && html`<button class="undo" onClick=${undo}><${Icon} n="undo" c="s" />Undo</button>`}
       <button class="undo" aria-label="Dismiss notification" onClick=${() => setToast(null)}><${Icon} n="x" c="s" /></button>
       ${toast.undo && html`<span class="bar"><i key=${toast.id}></i></span>`}</div>`}`;
