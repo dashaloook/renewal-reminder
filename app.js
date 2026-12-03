@@ -548,7 +548,7 @@ function Shell({ ctx, page, children }) {
       <div class="side-head"><a class="brand brand-link" href="#/dashboard" onClick=${homeLink} aria-label="Renewal Reminder, go to the dashboard"><${DuckMark} /><span class="lbl col brand-txt"><span>Renewal Reminder</span><${Demo} /></span></a>
         <button class="side-toggle" aria-label=${collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title=${collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded=${!collapsed} aria-controls="side-nav" onClick=${toggleSide}><${Icon} n=${collapsed ? 'panel-open' : 'panel-close'} /></button></div>
       <nav class="nav" id="side-nav"><a href="#/dashboard" title=${collapsed ? 'Dashboard' : undefined} aria-current=${active === 'dashboard' ? 'page' : undefined}><${Icon} n="dashboard" /><span class="lbl">Dashboard</span></a><a href="#/reminders" title=${collapsed ? 'My reminders' : undefined} aria-current=${active === 'reminders' ? 'page' : undefined}><${Icon} n="list" /><span class="lbl">My reminders</span></a></nav>
-      <div class="profile">${menu && !isPhone() && html`<${Menu} />`}<button class="profile-btn" aria-label=${collapsed ? `${R.USER.name}, account menu` : undefined} title=${collapsed ? R.USER.name : undefined} aria-haspopup="menu" aria-expanded=${menu} onClick=${() => setMenu(!menu)}><span class="avatar">${R.USER.photo ? html`<img src=${R.USER.photo} alt="" referrerpolicy="no-referrer" width="36" height="36" style=${{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />` : R.USER.initials}</span><span class="grow col lbl"><b style=${{ fontWeight: 600 }}>${R.USER.name}</b><span class="small c3">${R.USER.email}</span></span><span class="lbl row"><${Icon} n="chevron-down" c="s" /></span></button></div>
+      <div class="profile">${menu && !isPhone() && html`<${Menu} />`}<button class="profile-btn" aria-label=${collapsed ? `${R.USER.name}, account menu` : undefined} title=${collapsed ? R.USER.name : undefined} aria-haspopup="menu" aria-expanded=${menu} onClick=${() => setMenu(!menu)}><span class="avatar">${R.USER.photo ? html`<img src=${R.USER.photo} alt="" referrerpolicy="no-referrer" width="36" height="36" style=${{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />` : R.USER.initials}</span><span class="grow col lbl profile-txt" title=${`${R.USER.name} · ${R.USER.email}`}><b style=${{ fontWeight: 600 }}>${R.USER.name}</b><span class="small c3">${R.USER.email}</span></span><span class="lbl row"><${Icon} n="chevron-down" c="s" /></span></button></div>
     </aside>
     <main class="main" id="main">
       <div class="topbar no-desk">
@@ -584,7 +584,7 @@ function CurrencySwitch({ ctx, compact }) {
   const r = R.RATES; const two = (x) => x.toFixed(2);
   const rate = CUR === 'UAH' ? `$1 = ₴${two(r.USD)} · €1 = ₴${two(r.EUR)}` : CUR === 'EUR' ? `€1 = $${two(r.EUR / r.USD)} · ₴${two(r.EUR)}` : `$1 = €${two(r.USD / r.EUR)} · ₴${two(r.USD)}`;
   const lid = compact ? 'cur-lm' : 'cur-l';
-  return html`<div class=${'cur-switch' + (compact ? ' compact' : '')}><span class="small c2" id=${lid}>Main currency</span>
+  return html`<div class=${'cur-switch cur-full' + (compact ? ' compact' : '')}><span class="small c2" id=${lid}>Main currency</span>
     <div class="seg" role="radiogroup" aria-labelledby=${lid}>${CURRENCIES.map(([code, sym, label]) => html`<button type="button" role="radio" aria-checked=${CUR === code} aria-label=${label} title=${label} onClick=${() => pick(code)}>${sym} ${code}</button>`)}</div>
     <span class="small c3 cur-rate" title=${r.src === 'NBU' ? 'Official rate of the National Bank of Ukraine' : r.src === 'built-in' ? 'Offline: approximate rate' : 'Exchange rate from ' + r.src}>${rate} · ${r.src === 'NBU' ? 'NBU' : r.src === 'built-in' ? 'approx.' : 'market'}, ${fmt(r.date, { day: 'numeric', month: 'short' })}</span></div>`;
 }
@@ -596,7 +596,7 @@ function ProfileSheet({ ctx, onClose }) {
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ps-h" ref=${ref}>
     <span class="sheet-grip" aria-hidden="true"></span>
     <div class="row gap12 sheet-head"><span class="avatar">${R.USER.photo ? html`<img src=${R.USER.photo} alt="" referrerpolicy="no-referrer" width="40" height="40" style=${{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />` : R.USER.initials}</span>
-      <div class="grow col"><b id="ps-h">${R.USER.name}</b><span class="small c2" style=${{ overflow: 'hidden', textOverflow: 'ellipsis' }}>${R.USER.email}</span></div></div>
+      <div class="grow col profile-txt"><b id="ps-h">${R.USER.name}</b><span class="small c2">${R.USER.email}</span></div></div>
     <${LangSwitch} ctx=${ctx} /><${CurrencySwitch} ctx=${ctx} />
     <div class="col sheet-actions">
       <button class="sheet-btn" data-autofocus onClick=${() => { onClose(); ctx.logout(); }}><${Icon} n="logout" c="s" />Log out</button>

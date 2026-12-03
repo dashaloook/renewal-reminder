@@ -889,3 +889,10 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 .cal-chip.waiting>.icon{color:var(--brand)}
 .cal-chip.off{background:var(--muted);border-color:transparent}
 .cal-chip .logo.xs{box-shadow:none}
+
+/* Profile: the main currency switch fills the full width under its label (three options don't fit next to it) */
+.cur-switch.cur-full .seg{flex:1 1 100%;display:flex}
+.cur-switch.cur-full .seg button{flex:1}
+/* Long names and emails end with … instead of being cut off */
+.profile-txt{min-width:0}
+.profile-txt>b,.profile-txt>.small{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
