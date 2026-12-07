@@ -902,3 +902,8 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 .cal-chip.past .logo.xs{opacity:.75}
 .ucard.missed{border-color:var(--danger-subtle);box-shadow:inset 3px 0 0 var(--danger)}
 .missed-reason .cb{color:var(--danger)}
+/* Show/hide password: an icon of fixed size that stays put (the press effect keeps its vertical centring) */
+.input-wrap .pw-eye{width:36px;height:36px;right:6px;border:0;background:transparent;color:var(--text-2);isolation:isolate}
+.input-wrap .pw-eye::before{content:'';position:absolute;inset:6px;border-radius:50%;background:transparent;z-index:-1;transition:background .15s}
+.input-wrap .pw-eye:hover::before{background:var(--subtle)}
+.input-wrap .trail:active:not(:disabled){transform:translateY(-50%) scale(.94)}

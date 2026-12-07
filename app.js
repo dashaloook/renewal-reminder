@@ -84,6 +84,7 @@ const P = {
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  'eye-off': '<path d="M10.7 5.1A10 10 0 0 1 12 5c7 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6C3.6 8.5 2 12 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m2 2 20 20"/>',
   external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   hourglass: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22"/><path d="M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/>',
@@ -840,7 +841,7 @@ function Login({ ctx, mode = 'login' }) {
         ${!pwStep && field('email', 'Email', inp('email', 'email', email, typeEmail, 'email', 'name@example.com'))}
         ${pwStep && html`<input type="email" autocomplete="username" value=${email.trim()} readonly hidden />`}
         ${(mode === 'login' || pwStep) && field('pw', 'Password', html`<div class="input-wrap">${inp('pw', show ? 'text' : 'password', pw, setPw, pwStep ? 'new-password' : 'current-password', '')}
-            <button type="button" class="btn ghost sm trail" aria-pressed=${show} aria-label=${show ? 'Hide password' : 'Show password'} onClick=${() => setShow(!show)}><${Icon} n="eye" c="s" />${show ? 'Hide' : 'Show'}</button></div>`,
+            <button type="button" class="icon-btn trail pw-eye" aria-pressed=${show} aria-label=${show ? 'Hide password' : 'Show password'} title=${show ? 'Hide password' : 'Show password'} onClick=${() => setShow(!show)}><${Icon} n=${show ? 'eye-off' : 'eye'} c="s" /></button></div>`,
           mode === 'login' && html`<div class="row" style=${{ justifyContent: 'space-between' }}><label for="pw">Password</label><a class="link" href="#/reset">Forgot password?</a></div>`)}
         ${pwStep && html`<ul class="pw-rules" aria-label="Your password needs">${rules.map((r) => html`<li class=${r.ok ? 'ok' : err.pw ? 'bad' : ''}><${Icon} n=${r.ok ? 'circle-check' : 'x'} c="xs" />${r.label}<span class="sr-only">${r.ok ? ': done' : ': not yet'}</span></li>`)}</ul>`}
         ${err.form && html`<span class="msg err" role="alert"><${Icon} n="info" c="xs" />${err.form}</span>`}
