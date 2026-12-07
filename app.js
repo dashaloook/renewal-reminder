@@ -255,6 +255,9 @@ const addOnline = (s) => {
 };
 try { Object.values(JSON.parse(localStorage.getItem(ONLINE_KEY) || '{}')).forEach((s) => { if (s && s.name && s.site && Array.isArray(s.plans) && !R.TEMPLATES.some((x) => x.name.toLowerCase() === s.name.toLowerCase())) R.TEMPLATES.push(onlineTpl(s)); }); } catch (e) { /* ok */ }
 const go = (p) => { location.hash = '#/' + p; };
+// Set by the reminder form while it has unsaved input: leaving through the sidebar, bottom bar, logo or Log out asks first.
+let leaveGuard = null;
+const guardLeave = (fn) => (leaveGuard ? leaveGuard(fn) : fn());
 
 // =====================================================================
 function App() {
@@ -542,8 +545,15 @@ function Shell({ ctx, page, children }) {
   const Menu = () => html`<div class="menu" role="menu" style=${{ minWidth: 240 }}>
     <div class="menu-cur" role="none"><${LangSwitch} ctx=${ctx} compact /><${CurrencySwitch} ctx=${ctx} compact /></div><div class="menu-sep" role="separator"></div>
     ${R.CLOUD_ACCOUNT && ctx.openDeleteAccount && html`<button role="menuitem" class="danger-item" onClick=${() => { setMenu(false); ctx.openDeleteAccount(); }}><${Icon} n="trash" c="s" />Delete account</button><div class="menu-sep" role="separator"></div>`}
-    <button role="menuitem" onClick=${() => { setMenu(false); ctx.logout(); }}><${Icon} n="logout" c="s" />Log out</button></div>`;
-  return html`<div class=${'app' + (page === 'new' || page === 'edit' ? ' is-form' : '')}>
+    <button role="menuitem" onClick=${() => { setMenu(false); guardLeave(ctx.logout); }}><${Icon} n="logout" c="s" />Log out</button></div>`;
+  const navClick = (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="#/"]');
+    if (!a || !leaveGuard || !a.closest('.sidebar, .topbar, .bottom-bar')) return;
+    e.preventDefault(); e.stopPropagation();
+    const to = a.getAttribute('href').replace(/^#\/?/, '');
+    guardLeave(() => go(to));
+  };
+  return html`<div class=${'app' + (page === 'new' || page === 'edit' ? ' is-form' : '')} onClickCapture=${navClick}>
     <aside class=${'sidebar' + (collapsed ? ' collapsed' : '')} aria-label="Main navigation">
       <div class="side-head"><a class="brand brand-link" href="#/dashboard" onClick=${homeLink} aria-label="Renewal Reminder, go to the dashboard"><${DuckMark} /><span class="lbl col brand-txt"><span>Renewal Reminder</span><${Demo} /></span></a>
         <button class="side-toggle" aria-label=${collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title=${collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded=${!collapsed} aria-controls="side-nav" onClick=${toggleSide}><${Icon} n=${collapsed ? 'panel-open' : 'panel-close'} /></button></div>
@@ -599,7 +609,7 @@ function ProfileSheet({ ctx, onClose }) {
       <div class="grow col profile-txt"><b id="ps-h">${R.USER.name}</b><span class="small c2">${R.USER.email}</span></div></div>
     <${LangSwitch} ctx=${ctx} /><${CurrencySwitch} ctx=${ctx} />
     <div class="col sheet-actions">
-      <button class="sheet-btn" data-autofocus onClick=${() => { onClose(); ctx.logout(); }}><${Icon} n="logout" c="s" />Log out</button>
+      <button class="sheet-btn" data-autofocus onClick=${() => { onClose(); guardLeave(ctx.logout); }}><${Icon} n="logout" c="s" />Log out</button>
       ${R.CLOUD_ACCOUNT && ctx.openDeleteAccount && html`<button class="sheet-btn danger" onClick=${() => { onClose(); ctx.openDeleteAccount(); }}><${Icon} n="trash" c="s" />Delete account</button>`}
     </div>
     <${Btn} v="secondary" full onClick=${onClose}>Cancel<//>
@@ -1229,6 +1239,14 @@ function CreateForm({ ctx, editId }) {
   const backToServices = () => { setF((x) => ({ ...blank, date: x.date, remind: x.remind, channel: x.channel })); setTpl(null); setManualOn(false); setErrors({}); setEdited(false); setTimeout(() => { const el = document.getElementById('tpl'); if (el) { el.focus(); setOpen(true); } }, 0); };
   const cancel = useCallback(() => { const leave = () => go(editing ? 'reminders' : 'dashboard'); if (dirty && !done) ctx.confirm({ title: 'Discard this reminder?', body: 'You’ve started filling it in. If you leave now, these changes won’t be saved.', ok: 'Discard', onOk: leave }); else leave(); }, [dirty, done]);
   useEffect(() => { const h = () => cancel(); addEventListener('rr-cancel', h); return () => removeEventListener('rr-cancel', h); }, [cancel]);
+  // Leaving through the navigation (or closing the tab) with unsaved input asks first, like Cancel does.
+  useEffect(() => {
+    if (!dirty || done) { leaveGuard = null; return undefined; }
+    leaveGuard = (fn) => ctx.confirm({ title: 'Discard this reminder?', body: 'You’ve started filling it in. If you leave now, these changes won’t be saved.', ok: 'Discard', onOk: fn });
+    const unload = (e) => { e.preventDefault(); e.returnValue = ''; };
+    addEventListener('beforeunload', unload);
+    return () => { leaveGuard = null; removeEventListener('beforeunload', unload); };
+  }, [dirty, done]);
   const amountNum = parseFloat(String(f.amount).replace(',', '.'));
   const amountBad = f.amount !== '' && (!/^\s*\d+([.,]\d{1,2})?\s*$/.test(String(f.amount)));
   const past = f.date && R.daysUntil(f.date) < 0;
