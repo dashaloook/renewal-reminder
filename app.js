@@ -389,7 +389,7 @@ function App() {
   const decide = (id, status) => {
     const snap = { reminders: state.reminders, stats: state.stats };
     const r = state.reminders.find((x) => x.id === id);
-    const onTime = R.daysUntil(r.date) >= 0;
+    const onTime = R.daysUntil(r.date) >= 0 && !R.missedCharge(r);
     update((s) => ({
       reminders: s.reminders.map((x) => x.id !== id ? x : { ...x, status, reason: '', followUp: '', history: [...x.history, { type: status, date: R.iso(R.today()), text: status === 'cancelled' ? 'Decided: I cancelled it' : 'Decided: Keep it' }] }),
       stats: { onTime: s.stats.onTime + (onTime ? 1 : 0), total: s.stats.total + 1 },
@@ -856,6 +856,9 @@ function Dashboard({ ctx }) {
   const a = useMemo(() => R.analytics(list), [list, CUR, R.RATES.USD, R.RATES.EUR, L.lang()]); // totals in the main currency
   const mixedNote = new Set(list.filter((r) => Number(r.amount)).map(R.curOf)).size > 1 ? ' · at today’s rate' : '';
   const unfinished = list.filter((r) => r.status === 'unfinished').sort((x, y) => x.date.localeCompare(y.date));
+  // Charges that went through with no decision stay here until the person answers (they don't silently disappear).
+  const missed = list.filter((r) => R.missedCharge(r)).sort((x, y) => R.missedCharge(x).localeCompare(R.missedCharge(y)));
+  const waitingN = unfinished.length + missed.length;
   const upcoming = list.filter((r) => r.status !== 'cancelled' && R.daysUntil(r.date) >= 0).sort((x, y) => x.date.localeCompare(y.date));
   const next = upcoming[0];
   const hour = new Date().getHours(); const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -863,13 +866,13 @@ function Dashboard({ ctx }) {
   if (loading) return html`<div class="col gap16" aria-busy="true"><div class="row c2"><span class="spinner"></span>Loading your reminders…</div><${Skel} w="320px" h=${32} /><div class="hero"><${Skel} w="220px" h=${24} /><div class="ucards">${[0, 1].map(() => html`<div class="ucard"><${Skel} w="60%" /><${Skel} h=${48} /><${Skel} w="70%" h=${32} /></div>`)}</div></div><div class="kpis">${[0, 1, 2, 3].map(() => html`<div class="card kpi"><${Skel} w="50%" h=${12} /><${Skel} w="70%" h=${28} style=${{ marginTop: 8 }} /></div>`)}</div></div>`;
   if (!list.length) return html`<div class="col gap4"><h1 class="h1">Welcome, ${R.USER.first}</h1><p class="body-l c2" style=${{ margin: 0 }}>Let’s add the first thing you don’t want to renew by accident.</p></div><${EmptyState} />`;
   return html`
-    <div class="page-head"><div class="col gap4"><h1 class="h1">${greet}, ${R.USER.first}</h1><p class="body-l c2" style=${{ margin: 0 }}>${dateStr} · ${unfinished.length ? `${unfinished.length} decision${unfinished.length > 1 ? 's are' : ' is'} waiting for you` : 'nothing is waiting for you'}</p></div><${Btn} sm icon="plus" class="ph-add" onClick=${() => go('new')}>Add reminder<//></div>
+    <div class="page-head"><div class="col gap4"><h1 class="h1">${greet}, ${R.USER.first}</h1><p class="body-l c2" style=${{ margin: 0 }}>${dateStr} · ${waitingN ? `${waitingN} decision${waitingN > 1 ? 's are' : ' is'} waiting for you` : 'nothing is waiting for you'}</p></div><${Btn} sm icon="plus" class="ph-add" onClick=${() => go('new')}>Add reminder<//></div>
     ${!state.notif && !state.notifBlocked && !state.bannerDismissed && html`<div class="banner" role="region" aria-label="Notifications are off"><span class="ic"><${Icon} n="bell-off" /></span><div class="grow"><b>Turn on notifications so you don’t miss a renewal</b><div class="c2">Browser notifications are off. We only notify you about reminders you set.</div></div>
       <${Btn} sm onClick=${ctx.enableNotifications}>Turn on<//><${Btn} v="ghost" sm onClick=${() => ctx.update(() => ({ bannerDismissed: true }))}>Dismiss<//></div>`}
     <section class="hero" aria-labelledby="ud-h">
-      <div class="row gap12 ud-head"><h2 class="h2" id="ud-h">Unfinished decisions</h2>${unfinished.length > 0 && html`<span class="badge t-brand ud-count"><${Icon} n="hourglass" />${unfinished.length} waiting</span>`}<span class="grow"></span><a class="link ud-all" href="#/reminders" onClick=${(e) => { e.preventDefault(); try { sessionStorage.setItem('rr-filter', 'all'); } catch (er) { /* ok */ } go('reminders'); }}>View all</a></div>
-      ${unfinished.length ? html`<p class="c2" style=${{ margin: 0 }}>You postponed these. They’ll keep coming back until you decide — no pressure, just no surprises.</p>
-        <div class="ucards">${unfinished.map((r) => html`<${UnfinishedCard} r=${r} ctx=${ctx} key=${r.id} />`)}</div>`
+      <div class="row gap12 ud-head"><h2 class="h2" id="ud-h">Decisions waiting</h2>${waitingN > 0 && html`<span class="badge t-brand ud-count"><${Icon} n="hourglass" />${waitingN} waiting</span>`}<span class="grow"></span><a class="link ud-all" href="#/reminders" onClick=${(e) => { e.preventDefault(); try { sessionStorage.setItem('rr-filter', 'all'); } catch (er) { /* ok */ } go('reminders'); }}>View all</a></div>
+      ${waitingN ? html`<p class="c2" style=${{ margin: 0 }}>${missed.length && !unfinished.length ? 'These were charged without your decision. Tell us what you did — it takes a second.' : missed.length ? 'Missed charges first, then the ones you postponed. They stay here until you decide.' : 'You postponed these. They’ll keep coming back until you decide — no pressure, just no surprises.'}</p>
+        <div class="ucards">${missed.map((r) => html`<${MissedCard} r=${r} ctx=${ctx} key=${'m' + r.id} />`)}${unfinished.map((r) => html`<${UnfinishedCard} r=${r} ctx=${ctx} key=${r.id} />`)}</div>`
         : html`<div class="row gap16 ic-top" style=${{ padding: 20, background: 'var(--success-subtle)', borderRadius: 12 }}><${Icon} n="circle-check" c="pop" style=${{ color: 'var(--success)' }} /><div><b>${`All decided.${next ? ` Next charge: ${next.name}, ${R.daysUntil(next.date) === 0 ? 'today' : R.daysUntil(next.date) === 1 ? 'tomorrow' : `in ${R.daysUntil(next.date)} days`}.` : ''}`}</b><div class="c2">No decisions waiting, so you can relax. We’ll remind you before the next charge.</div></div></div>`}
     </section>
     <section class="kpis" aria-label="Key numbers">
@@ -883,6 +886,16 @@ function Dashboard({ ctx }) {
     </section>
     <section class="card list-card" aria-labelledby="up-h"><div class="row" style=${{ justifyContent: 'space-between', padding: 20 }}><h2 class="h2" id="up-h">Upcoming</h2><a class="link" href="#/reminders">See all reminders</a></div>
       ${upcoming.slice(0, 5).map((r) => html`<${Row} r=${r} ctx=${ctx} key=${r.id} />`)}</section>`;
+}
+// A charge that went through without the person's decision: ask what they did, so the next one is right.
+function MissedCard({ r, ctx }) {
+  const on = R.missedCharge(r);
+  return html`<article class="ucard missed" aria-label=${r.name}>
+    <div class="row gap12"><${Logo} r=${r} /><div class="grow"><b class="h3" style=${{ display: 'block' }}>${r.name}</b><span class="c2">${amountLine(r)} · next ${fmt(r.date)}</span></div><span class="badge t-red"><${Icon} n="alert" />Missed</span></div>
+    <div class="reason missed-reason"><span class="cb"><${Icon} n="alert" /></span><div class="grow"><div style=${{ fontWeight: 500 }}>${`Charged on ${fmt(on)} with no decision`}</div><div class="small c3">Did you keep it or cancel it? Tell us, so the next reminder is right.</div></div></div>
+    <div class="row wrap"><${Btn} v="secondary" sm onClick=${() => ctx.openDrawer(r.id)}>Open<//><${Btn} v="secondary" sm onClick=${() => ctx.decide(r.id, 'cancelled')}>I cancelled it<//><${Btn} sm onClick=${() => ctx.decide(r.id, 'kept')}>I keep it<//></div>
+    <${ServiceLink} r=${r} />
+  </article>`;
 }
 function UnfinishedCard({ r, ctx }) {
   const n = R.daysUntil(r.date);
@@ -915,13 +928,15 @@ function MonthBars({ data }) {
 }
 // The reminder's own note. row = list (2 lines max), card = Added/Saved card (own section under a divider).
 const NoteLine = ({ note, row, card }) => (note && note.trim()) ? html`<div class=${'note-line' + (row ? ' in-row' : '') + (card ? ' in-card' : '')} title=${row ? note : undefined}><span class="note-txt">${note.trim()}</span></div>` : null;
+// A row for a charge that went through with no decision (rows in the calendar and lists carry that charge's date).
+const isMissedRow = (r, ctx) => { const real = ctx.state.reminders.find((x) => x.id === r.id); return !!real && R.missedCharge(real) === r.date; };
 function Row({ r, ctx, isNew }) {
   // A div (not a <button>) so its text can be selected and copied; selecting doesn't open the details.
   const open = () => { const sel = window.getSelection && String(window.getSelection()); if (!sel || !sel.trim()) ctx.openDrawer(r.id); };
   return html`<div class=${'rrow' + (isNew ? ' is-new' : '')} role="button" tabindex="0" onClick=${open} onKeyDown=${(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ctx.openDrawer(r.id); } }} aria-label=${`${isNew ? L.t('New reminder') + ', ' : ''}${L.t(r.name)}, ${L.t(amountLine(r))}, ${fmt(r.date)}, ${L.t(rel(R.daysUntil(r.date)))}, ${r.status === 'unfinished' ? L.t('unfinished decision') + ': ' + L.t(r.reason) : L.t(r.status)}${r.note ? ', ' + L.t('note') + ': ' + L.t(r.note) : ''}`}>
-    <${Logo} r=${r} /><span class="nm grow col" style=${{ gap: 2 }}><span class="nm-line"><b class="h3" style=${{ fontSize: 16 }}>${r.name}</b><span class="nm-cat">/ ${r.plan || cat(r.category).one}</span>${r.trial && html`<span class="badge t-amber">Free trial</span>`}</span><${NoteLine} note=${r.note} row />${r.status === 'unfinished' && html`<span class="small cb row gap4 reason-inline ic-top"><${Icon} n="hourglass" c="xs" />Postponed: ${r.reason}</span>`}${(isNew || r.status === 'kept' || r.status === 'cancelled') && html`<span class="st-inline">${isNew ? html`<span class="badge t-brand">New</span>` : html`<${StatusBadge} r=${r} />`}</span>`}</span>
+    <${Logo} r=${r} /><span class="nm grow col" style=${{ gap: 2 }}><span class="nm-line"><b class="h3" style=${{ fontSize: 16 }}>${r.name}</b><span class="nm-cat">/ ${r.plan || cat(r.category).one}</span>${r.trial && html`<span class="badge t-amber">Free trial</span>`}</span><${NoteLine} note=${r.note} row />${r.status === 'unfinished' && html`<span class="small cb row gap4 reason-inline ic-top"><${Icon} n="hourglass" c="xs" />Postponed: ${r.reason}</span>`}${(isNew || r.status === 'kept' || r.status === 'cancelled') && html`<span class="st-inline">${isNew ? html`<span class="badge t-brand">New</span>` : isMissedRow(r, ctx) ? html`<span class="badge t-red"><${Icon} n="alert" />Missed</span>` : html`<${StatusBadge} r=${r} />`}</span>`}</span>
     <span class="amt"><b class="h3" style=${{ fontSize: 16, display: 'block' }}>${r.amount ? rMoney(r) : '—'}</b>${approx(r) && html`<span class="small c3 amt-main">${approx(r)}</span>`}<span class="small c3">${r.category === 'document' ? 'Expires' : cyc(r.cycle).label}</span><span class="mob-badge"><${UrgBadge} r=${r} /></span></span>
-    <span class="when"><span class="date">${fmt(r.date)}</span><${UrgBadge} r=${r} /></span><span class="st">${isNew ? html`<span class="badge t-brand">New</span>` : html`<${StatusBadge} r=${r} />`}${r.status === 'unfinished' && r.reason && html`<span class="st-reason">Postponed: ${r.reason}</span>`}</span><span class="chev c3"><${Icon} n="chevron-right" /></span>
+    <span class="when"><span class="date">${fmt(r.date)}</span><${UrgBadge} r=${r} /></span><span class="st">${isNew ? html`<span class="badge t-brand">New</span>` : isMissedRow(r, ctx) ? html`<span class="badge t-red"><${Icon} n="alert" />Missed</span>` : html`<${StatusBadge} r=${r} />`}${r.status === 'unfinished' && r.reason && html`<span class="st-reason">Postponed: ${r.reason}</span>`}</span><span class="chev c3"><${Icon} n="chevron-right" /></span>
   </div>`;
 }
 
@@ -930,7 +945,8 @@ function Drawer({ r, ctx, onClose }) {
   const ref = useOverlay(onClose); const n = R.daysUntil(r.date);
   // Ask "keep or cancel?" only when it's time to decide: a postponed decision, or the charge is inside the reminder window.
   // Months away there is nothing to decide, so the panel says when we'll ask instead.
-  const decideNow = r.status === 'unfinished' || (r.status !== 'kept' && n <= Math.max(Number(r.remind) || 0, 7));
+  const missedOn = R.missedCharge(r);
+  const decideNow = !!missedOn || r.status === 'unfinished' || (!R.keptNow(r) && n <= Math.max(Number(r.remind) || 0, 7));
   const remindOn = (() => { const d = R.iso(R.addDays(R.parse(r.date), -(Number(r.remind) || 0))); return R.daysUntil(d) < 0 ? R.iso(R.today()) : d; })();
   const [mail, setMail] = useState({ s: 'idle', msg: '' });
   const sendTest = async () => {
@@ -975,10 +991,10 @@ function Drawer({ r, ctx, onClose }) {
       <div class="col gap12"><b>History</b>${[...r.history].reverse().map((h) => html`<div class="row gap12"><span class="logo sm" style=${{ background: 'var(--subtle)', color: 'var(--text-2)' }}><${Icon} n=${{ created: 'calendar-plus', reminded: 'bell-ring', postponed: 'hourglass', cancelled: 'circle-x', kept: 'circle-check', edited: 'pencil' }[h.type] || 'info'} c="xs" /></span><div><div>${h.text}</div><div class="small c3">${fmt(h.date)}</div></div></div>`)}</div>
       <button type="button" class="link danger-link" onClick=${() => ctx.confirm({ title: `Delete the ${r.name} reminder?`, body: `This removes the reminder, its note and history from Renewal Reminder. It doesn’t cancel your ${r.name} subscription.`, tip: 'Stopped paying? Use “I cancelled it” instead — it keeps the history.', ok: 'Delete reminder', danger: true, onOk: () => ctx.remove(r.id) })}><${Icon} n="trash" c="s" />Delete reminder</button>
     </div>
-    ${r.status !== 'cancelled' && (decideNow ? html`<div class="drawer-foot" role="group" aria-labelledby="dr-q"><span class="small c2" id="dr-q">What did you decide?</span>
+    ${r.status !== 'cancelled' && (decideNow ? html`<div class="drawer-foot" role="group" aria-labelledby="dr-q">${missedOn && html`<span class="msg warn ic-top"><${Icon} n="alert" c="xs" />${`Charged on ${fmt(missedOn)} with no decision. Did you keep it or cancel it?`}</span>`}<span class="small c2" id="dr-q">What did you decide?</span>
       <div class="row gap8"><${Btn} icon="check" full onClick=${() => { ctx.decide(r.id, 'kept'); onClose(); }}>Keep it<//><${Btn} v="secondary" icon="x" full onClick=${() => { ctx.decide(r.id, 'cancelled'); onClose(); }}>I cancelled it<//></div>
       <${Btn} v="ghost" icon="hourglass" full onClick=${() => { onClose(); ctx.openLater(r.id); }}>Decide later<//></div>`
-    : html`<div class="drawer-foot calm"><span class="small c2 row gap8 ic-top"><span class="msg-ic"><${Icon} n=${r.status === 'kept' ? 'circle-check' : 'clock'} c="xs" /></span>${r.status === 'kept' ? `You’re keeping it. We’ll remind you again before the next charge.` : `Nothing to decide yet. We’ll remind you on ${fmt(remindOn)}.`}</span>
+    : html`<div class="drawer-foot calm"><span class="small c2 row gap8 ic-top"><span class="msg-ic"><${Icon} n=${R.keptNow(r) ? 'circle-check' : 'clock'} c="xs" /></span>${R.keptNow(r) ? `You’re keeping it. We’ll remind you again before the next charge.` : `Nothing to decide yet. We’ll remind you on ${fmt(remindOn)}.`}</span>
       <button type="button" class="link small" style=${{ alignSelf: 'flex-start' }} onClick=${() => { ctx.decide(r.id, 'cancelled'); onClose(); }}>Already cancelled it?</button></div>`)}
   </div>`;
 }
@@ -1362,7 +1378,12 @@ function CreateForm({ ctx, editId }) {
 // One-time items, documents and cancelled items appear once on their date; recurring ones on every charge.
 const occOf = (r, from, to) => {
   if (r.status === 'cancelled' || !r.amount || r.cycle === 'one-time') { const d = R.parse(r.date); return d >= from && d <= to ? [d] : []; }
-  return R.occurrences(r, from, to);
+  // Charges that already went through stay on their days (back to when the reminder was added), not only future ones.
+  const past = []; const created = ((r.history || []).find((h) => h.type === 'created') || {}).date || r.date;
+  const start = r.since && r.since > created ? r.since : created; const anchor = R.parse(r.date).getDate();
+  let d = R.stepBack(R.parse(r.date), r.cycle, anchor);
+  for (let g = 0; d && d >= from && g < 60; g++) { if (R.iso(d) >= start && d <= to) past.unshift(new Date(d)); d = R.stepBack(d, r.cycle, anchor); }
+  return [...past, ...R.occurrences(r, from, to)];
 };
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const monthName = (d) => L.date(d, { month: 'long' });
@@ -1470,7 +1491,7 @@ function ListScreen({ ctx }) {
     const urgent = n >= 0 && n <= 2;
     return html`<button type="button" key=${iso} data-day=${iso} class=${'cal-day' + (out ? ' out' : '') + (past ? ' past' : '') + (isToday ? ' today' : '') + (iso === sel ? ' sel' : '') + (list.length ? ' has' : '')} tabindex=${iso === sel ? 0 : -1} aria-pressed=${iso === sel} aria-label=${label} onClick=${() => pick(iso)}>
       <span class="cal-top" aria-hidden="true"><span class="cal-num">${d.getDate()}</span>${isNewDay ? html`<span class="cal-tag new">New</span>` : isToday ? html`<span class="cal-tag">Today</span>` : n === 1 ? html`<span class="cal-tag soft">Tomorrow</span>` : ''}</span>
-      <span class="cal-chips" aria-hidden="true">${list.slice(0, maxChips).map((o) => html`<span class=${'cal-chip' + (o.r.status === 'cancelled' ? ' off' : o.r.status === 'unfinished' ? ' waiting' : urgent ? ' urgent' : '')} key=${o.r.id}><${Logo} r=${o.r} size="xs" /><span class="t">${o.r.name}</span>${o.r.status === 'unfinished' ? html`<${Icon} n="hourglass" c="xs" />` : urgent && o.r.status !== 'cancelled' ? html`<${Icon} n="alert" c="xs" />` : ''}</span>`)}${list.length > maxChips && html`<span class="cal-more">+${list.length - maxChips} more</span>`}</span>
+      <span class="cal-chips" aria-hidden="true">${list.slice(0, maxChips).map((o) => html`<span class=${'cal-chip' + (o.r.status === 'cancelled' ? ' off' : R.missedCharge(o.r) === o.iso ? ' urgent missed' : o.iso < todayIso ? ' past' : o.r.status === 'unfinished' ? ' waiting' : urgent ? ' urgent' : '')} key=${o.r.id}><${Logo} r=${o.r} size="xs" /><span class="t">${o.r.name}</span>${R.missedCharge(o.r) === o.iso ? html`<${Icon} n="alert" c="xs" />` : o.iso < todayIso ? '' : o.r.status === 'unfinished' ? html`<${Icon} n="hourglass" c="xs" />` : urgent && o.r.status !== 'cancelled' ? html`<${Icon} n="alert" c="xs" />` : ''}</span>`)}${list.length > maxChips && html`<span class="cal-more">+${list.length - maxChips} more</span>`}</span>
       ${list.length > 0 && html`<span class="cal-dots" aria-hidden="true">${list.slice(0, 3).map((o) => html`<${Logo} r=${o.r} size="xs" key=${o.r.id} />`)}${list.length > 3 && html`<b>+${list.length - 3}</b>`}</span>`}
     </button>`;
   });

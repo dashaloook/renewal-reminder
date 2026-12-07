@@ -480,7 +480,7 @@ def test_ukrainian_by_default_and_switch_to_english(page: Page, base_url, errors
     expect(page.get_by_role("heading", name=re.compile("^(Доброго ранку|Добрий день|Добрий вечір)"))).to_be_visible()
     expect(page.get_by_text("Netflix").first).to_be_visible()                                # brand names stay as they are
     page.goto(base_url + "/#/reminders")
-    page.get_by_role("radiogroup", name="Вигляд").get_by_role("radio", name="Список").click()
+    page.get_by_role("radiogroup", name="Вигляд").get_by_role("radio", name="Усі").click()   # each reminder once, with its next date
     expect(page.locator(".rrow", has_text="Абонемент у спортзал")).to_contain_text("Через 26 днів")
     assert page.evaluate("[...RR_MISSES].filter(s => !/@|\\.(com|net|tv)$/.test(s))") == []   # nothing left untranslated
 
@@ -863,3 +863,24 @@ def test_every_screen_is_fully_ukrainian(page: Page, base_url, errors):
     leftovers = {m: w for m, w in seen.items() if any(c.isalpha() for c in m) and not is_brand_piece(m)
                  and not re.search(r"@|\.(com|net|tv|ua|org)$|^https?:", m)}
     assert not leftovers, f"English left in the Ukrainian interface: {leftovers}"
+
+
+def test_a_missed_charge_stays_visible_until_decided(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    # A monthly reminder added 40 days ago whose charge 3 days ago got no decision (as if the app was closed).
+    page.evaluate("""() => { const R = window.RR; const ago = (n) => R.iso(R.addDays(R.today(), -n));
+      const s = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => { try { return Array.isArray(JSON.parse(localStorage.getItem(k)).reminders); } catch (e) { return false; } })));
+      s.reminders.push({ id: 'qa-missed', name: 'QA Missed', category: 'subscription', amount: 20, currency: 'USD', cycle: 'monthly', date: ago(3), remind: 3,
+        channel: 'browser', link: '', note: '', status: 'active', reason: '', followUp: '', tone: 'peach', history: [{ type: 'created', date: ago(40), text: 'Created' }] });
+      localStorage.setItem(Object.keys(localStorage).find((k) => { try { return Array.isArray(JSON.parse(localStorage.getItem(k)).reminders); } catch (e) { return false; } }), JSON.stringify(s)); }""")
+    page.reload()
+    page.goto(base_url + "/#/dashboard")
+    card = page.locator(".ucard.missed", has_text="QA Missed")
+    expect(card).to_be_visible()                                               # in "decisions waiting", not gone
+    expect(page.locator(".page-head")).to_contain_text("waiting for you")
+    page.goto(base_url + "/#/reminders")                                       # still on its day in the calendar
+    missed_day = page.evaluate("RR.iso(RR.addDays(RR.today(), -3))")
+    expect(page.locator(f'[data-day="{missed_day}"] .cal-chip.missed')).to_have_count(1)
+    page.goto(base_url + "/#/dashboard")
+    card.get_by_role("button", name="I keep it").click()
+    expect(page.locator(".ucard.missed", has_text="QA Missed")).to_have_count(0)  # answered: gone from the list
