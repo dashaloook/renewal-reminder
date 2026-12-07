@@ -1,5 +1,5 @@
 {
-  "name": "Renewal Reminder",
+  "name": "RenewDuck",
   "short_name": "Renewals",
   "description": "Decide about subscriptions and renewals before you're charged.",
   "start_url": "/#/dashboard",

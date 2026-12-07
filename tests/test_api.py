@@ -1,4 +1,4 @@
-"""Server tests for Renewal Reminder — run with:  python3 -m unittest discover -s tests -v
+"""Server tests for RenewDuck — run with:  python3 -m unittest discover -s tests -v
 
 Uses only the standard library. Nothing real is sent: email, Google sign-in checks,
 the database and push are all replaced with fakes.
@@ -340,7 +340,7 @@ class CurrencyTests(unittest.TestCase):
         self.assertIn("Нагадування: Megogo — списання через 5 днів (3 грудня 2026)", subject)
         self.assertIn("₴99.00 / міс.", text)
         self.assertIn('lang="uk"', body)
-        self.assertIn("Відкрити Renewal Reminder", body)
+        self.assertIn("Відкрити RenewDuck", body)
 
     def test_unknown_language_is_rejected(self):
         _, err = s._validate({"reminder": {"name": "N", "date": "2026-12-03", "lang": "de"}})

@@ -204,15 +204,15 @@ def build_email(r):
              "head": f"{name}: списання {html.escape(when) if when else 'скоро'}", "head_t": f"{r['name']}: списання {when + ' — ' if when else ''}{day}.",
              "date": "Дата списання", "amount": "Сума",
              "decide": "Виріши до списання: залишити, скасувати на сайті сервісу чи відкласти рішення. Гроші люблять лік 😉",
-             "open_t": "Відкрити нагадування", "button": "Відкрити Renewal Reminder",
-             "why": "Ти отримуєш цей лист, бо налаштував(-ла) нагадування на email у Renewal Reminder. Щоб вимкнути, відкрий нагадування і обери канал «Браузер» або видали його."}
+             "open_t": "Відкрити нагадування", "button": "Відкрити RenewDuck",
+             "why": "Ти отримуєш цей лист, бо налаштував(-ла) нагадування на email у RenewDuck. Щоб вимкнути, відкрий нагадування і обери канал «Браузер» або видали його."}
     else:
         w = {"hi": "Hi,", "subject": f"Reminder: {r['name']} renews {when or 'soon'} ({day})",
              "head": f"{name} renews {html.escape(when) if when else 'soon'}", "head_t": f"{r['name']} renews {when + ' ' if when else ''}on {day}.",
              "date": "Charge date", "amount": "Amount",
              "decide": "Decide before the charge: keep it, cancel it on the service’s website, or postpone the decision.",
-             "open_t": "Open this reminder", "button": "Open Renewal Reminder",
-             "why": "You get this email because you set an email reminder for this renewal in Renewal Reminder. To stop it, open the reminder and switch it to Browser, or delete it."}
+             "open_t": "Open this reminder", "button": "Open RenewDuck",
+             "why": "You get this email because you set an email reminder for this renewal in RenewDuck. To stop it, open the reminder and switch it to Browser, or delete it."}
     if r.get("trial"):  # a free trial: the date is when it turns into a paid subscription
         if lang == "uk":
             w.update({"subject": f"Нагадування: пробний період {r['name']} закінчується {when or 'скоро'} ({day})",
@@ -269,8 +269,8 @@ def _send_brevo(api_key, sender, to, subject, text, body):
     """Send through Brevo's free plan (300/day). Reaches any address; the sender must be verified in Brevo."""
     from email.utils import parseaddr
     name, addr = parseaddr(sender)
-    payload = json.dumps({"sender": {"name": name or "Renewal Reminder", "email": addr}, "to": [{"email": to}],
-                          "replyTo": {"email": addr, "name": name or "Renewal Reminder"},
+    payload = json.dumps({"sender": {"name": name or "RenewDuck", "email": addr}, "to": [{"email": to}],
+                          "replyTo": {"email": addr, "name": name or "RenewDuck"},
                           "subject": subject, "textContent": text, "htmlContent": body,
                           # Tells Gmail how to stop the emails; missing unsubscribe info is a spam signal.
                           "headers": {"List-Unsubscribe": f"<mailto:{addr}?subject=Stop%20Renewal%20Reminder%20emails>"}}).encode()
@@ -286,10 +286,10 @@ def mail_channel(env):
     g_user = env.get("GMAIL_USER", "").strip()
     g_pass = env.get("GMAIL_APP_PASSWORD", "").replace(" ", "").strip()
     if g_user and g_pass:
-        return _send_gmail, g_pass, f"Renewal Reminder <{g_user}>", "gmail"
+        return _send_gmail, g_pass, f"RenewDuck <{g_user}>", "gmail"
     b_key, b_from = env.get("BREVO_API_KEY", "").strip(), env.get("BREVO_SENDER", "").strip()
     if b_key and b_from:
-        return _send_brevo, b_key, f"Renewal Reminder <{b_from}>", "brevo"
+        return _send_brevo, b_key, f"RenewDuck <{b_from}>", "brevo"
     return None
 
 

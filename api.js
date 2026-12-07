@@ -1,4 +1,4 @@
-// Renewal Reminder — browser API client.
+// RenewDuck — browser API client.
 // The browser only talks to our own server function (/api/send_reminder).
 // It never sees the email service's key and can't choose the recipient: it sends its
 // sign-in token, and the server emails the address that token belongs to.
