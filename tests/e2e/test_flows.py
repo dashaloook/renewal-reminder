@@ -911,3 +911,22 @@ def test_choosing_another_service_asks_before_clearing(page: Page, base_url, err
     page.get_by_role("button", name="Choose another service").click()
     page.get_by_role("alertdialog", name="Choose another service?").get_by_role("button", name="Choose another").click()
     expect(page.locator("#tpl")).to_be_visible()
+
+
+def test_leaving_a_filled_form_through_the_sidebar_asks_first(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/new")
+    page.locator(".sidebar a", has_text="My reminders").click()                # nothing filled in: just goes
+    expect(page).to_have_url(re.compile(r"#/reminders$"))
+    page.goto(base_url + "/#/new")
+    page.locator(".chip", has_text="Netflix").first.click()
+    page.locator("#f-amount").fill("9.99")
+    page.locator(".sidebar a", has_text="Dashboard").click()
+    dialog = page.get_by_role("alertdialog", name="Discard this reminder?")
+    expect(dialog).to_be_visible()
+    dialog.get_by_role("button", name="Cancel").click()
+    expect(page).to_have_url(re.compile(r"#/new$"))
+    expect(page.locator("#f-amount")).to_have_value("9.99")                    # kept
+    page.locator(".sidebar .brand-link").click()                               # the logo asks too
+    page.get_by_role("alertdialog", name="Discard this reminder?").get_by_role("button", name="Discard").click()
+    expect(page).to_have_url(re.compile(r"#/dashboard$"))
