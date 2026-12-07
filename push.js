@@ -1,4 +1,4 @@
-// Renewal Reminder — real browser notifications.
+// RenewDuck — real browser notifications.
 //
 // How it works
 // - enable(): asks the browser for permission, registers the service worker (sw.js)

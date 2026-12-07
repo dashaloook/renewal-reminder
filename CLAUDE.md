@@ -1,4 +1,4 @@
-# Renewal Reminder (renewduck.vercel.app)
+# RenewDuck (renewduck.vercel.app)
 
 Reminds people before subscriptions, payments, documents and insurance renew, and helps them decide
 (keep / cancel / decide later). Ukrainian by default, English as an option.

@@ -1,4 +1,4 @@
-/* Renewal Reminder — interactive prototype (demo data only). React 18 + htm, no build step. */
+/* RenewDuck — interactive prototype (demo data only). React 18 + htm, no build step. */
 const { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } = React;
 const L = window.RRI18n; // languages: L.t(text), L.lang(), L.locale()
 const html = htm.bind(L.h);
@@ -132,7 +132,7 @@ const P = {
 })();
 
 // The app's mark: the duck's face (from the Figma illustration). Decorative — the name next to it says what it is.
-const DuckMark = ({ size = 32 }) => html`<span class="brand-mark" style=${{ width: size, height: size }} aria-hidden="true"><picture><source type="image/webp" srcset="logo-duck.webp" /><img src="logo-duck.png" width=${size} height=${size} alt="" /></picture></span>`;
+const DuckMark = ({ size = 32 }) => html`<span class="brand-mark" style=${{ width: size, height: size }} aria-hidden="true"><picture><source type="image/webp" srcset="logo-renewduck.webp" /><img src="logo-renewduck.png" width=${size} height=${size} alt="" /></picture></span>`;
 // The app name and mark take you to the dashboard, as in most apps.
 const homeLink = (e) => { e.preventDefault(); go('dashboard'); };
 const Icon = ({ n, c = '', label, style }) => html`<svg class=${'icon ' + c} style=${style} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden=${label ? undefined : 'true'} role=${label ? 'img' : undefined} aria-label=${label} dangerouslySetInnerHTML=${{ __html: P[n] || '' }}></svg>`;
@@ -440,7 +440,7 @@ function App() {
     try { localStorage.removeItem('rr-notified'); sessionStorage.removeItem('rr-login-email'); } catch (e) { /* ok */ }
     setDelAccount(false); setDrawer(null); setLater(null); setConfirm(null);
     setState(freshState()); go('login');
-    showToast('Your account is deleted', 'Your reminders and settings are gone. Thanks for trying Renewal Reminder.', null);
+    showToast('Your account is deleted', 'Your reminders and settings are gone. Thanks for trying RenewDuck.', null);
   };
   const logout = () => {
     // A real account: sign out of Google and remove its reminders from this device.
@@ -556,14 +556,14 @@ function Shell({ ctx, page, children }) {
   };
   return html`<div class=${'app' + (page === 'new' || page === 'edit' ? ' is-form' : '')} onClickCapture=${navClick}>
     <aside class=${'sidebar' + (collapsed ? ' collapsed' : '')} aria-label="Main navigation">
-      <div class="side-head"><a class="brand brand-link" href="#/dashboard" onClick=${homeLink} aria-label="Renewal Reminder, go to the dashboard"><${DuckMark} /><span class="lbl col brand-txt"><span>Renewal Reminder</span><${Demo} /></span></a>
+      <div class="side-head"><a class="brand brand-link" href="#/dashboard" onClick=${homeLink} aria-label="RenewDuck, go to the dashboard"><${DuckMark} /><span class="lbl col brand-txt"><span>RenewDuck</span><${Demo} /></span></a>
         <button class="side-toggle" aria-label=${collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title=${collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded=${!collapsed} aria-controls="side-nav" onClick=${toggleSide}><${Icon} n=${collapsed ? 'panel-open' : 'panel-close'} /></button></div>
       <nav class="nav" id="side-nav"><a href="#/dashboard" title=${collapsed ? 'Dashboard' : undefined} aria-current=${active === 'dashboard' ? 'page' : undefined}><${Icon} n="dashboard" /><span class="lbl">Dashboard</span></a><a href="#/reminders" title=${collapsed ? 'My reminders' : undefined} aria-current=${active === 'reminders' ? 'page' : undefined}><${Icon} n="list" /><span class="lbl">My reminders</span></a></nav>
       <div class="profile">${menu && !isPhone() && html`<${Menu} />`}<button class="profile-btn" aria-label=${collapsed ? `${R.USER.name}, account menu` : undefined} title=${collapsed ? R.USER.name : undefined} aria-haspopup="menu" aria-expanded=${menu} onClick=${() => setMenu(!menu)}><span class="avatar">${R.USER.photo ? html`<img src=${R.USER.photo} alt="" referrerpolicy="no-referrer" width="36" height="36" style=${{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />` : R.USER.initials}</span><span class="grow col lbl profile-txt" title=${`${R.USER.name} · ${R.USER.email}`}><b style=${{ fontWeight: 600 }}>${R.USER.name}</b><span class="small c3">${R.USER.email}</span></span><span class="lbl row"><${Icon} n="chevron-down" c="s" /></span></button></div>
     </aside>
     <main class="main" id="main">
       <div class="topbar no-desk">
-        <div class="mobile-top"><a class="brand brand-link" href="#/dashboard" onClick=${homeLink} style=${{ padding: 0 }} aria-label="Renewal Reminder, go to the dashboard"><${DuckMark} size=${28} />Renewal Reminder<${Demo} /></a></div>
+        <div class="mobile-top"><a class="brand brand-link" href="#/dashboard" onClick=${homeLink} style=${{ padding: 0 }} aria-label="RenewDuck, go to the dashboard"><${DuckMark} size=${28} />RenewDuck<${Demo} /></a></div>
       </div>
       <div class="content">${children}</div>
     </main>
@@ -825,7 +825,7 @@ function Login({ ctx, mode = 'login' }) {
   const inp = (id, type, value, set, ac, ph) => html`<input id=${id} class=${'input' + (err[id] ? ' err' : '')} type=${type} autocomplete=${ac} value=${value} onInput=${(e) => set(e.target.value)} aria-invalid=${!!err[id]} aria-describedby=${err[id] ? id + '-err' : undefined} placeholder=${ph} />`;
   return html`<main class="login" id="main" tabindex="-1">
     <div class="login-form">
-      <div class="row" style=${{ justifyContent: 'center', flexWrap: 'wrap', gap: 12 }}><div class="brand" style=${{ padding: 0 }}><${DuckMark} />Renewal Reminder${mode === 'login' && html`<${Demo} />`}</div></div>
+      <div class="row" style=${{ justifyContent: 'center', flexWrap: 'wrap', gap: 12 }}><div class="brand" style=${{ padding: 0 }}><${DuckMark} />RenewDuck${mode === 'login' && html`<${Demo} />`}</div></div>
       <form onSubmit=${submit} noValidate aria-labelledby="login-h">
         <div class="col" style=${{ gap: 8, textAlign: 'center' }}><h1 class="h1" id="login-h">${t.h}</h1>
           <p class="c2" style=${{ margin: 0 }}>${pwStep ? html`Let’s create a password for <b style=${{ color: 'var(--text)', fontWeight: 600 }}>${email.trim()}</b>. <button type="button" class="link" style=${{ fontSize: 'inherit' }} onClick=${() => { setStep(1); setErr({}); setPw(''); }}>Not you?</button>` : t.sub}</p></div>
@@ -978,7 +978,7 @@ function Drawer({ r, ctx, onClose }) {
       ${r.status === 'unfinished' && html`<div class="reason"><span class="cb"><${Icon} n="hourglass" /></span><div><b>Postponed because: ${r.reason}</b><div class="small c2">${r.followUp ? `Follow-up on ${fmt(r.followUp)}.` : ''}${r.note ? ` Your note: “${r.note}”` : ''}</div></div></div>`}
       ${r.status !== 'cancelled' ? html`<div class="col gap12">
         <${ServiceLink} r=${r} />
-        <span class="small c3">${r.link ? `Opens ${hostOf(r.link)} in a new tab. ` : ''}Renewal Reminder never cancels anything for you — you do it on the service, then tell us here.</span></div>`
+        <span class="small c3">${r.link ? `Opens ${hostOf(r.link)} in a new tab. ` : ''}RenewDuck never cancels anything for you — you do it on the service, then tell us here.</span></div>`
       : html`<div class="reason"><${Icon} n="x" /><div><b>You cancelled this.</b><div class="small c2">It no longer counts in your totals.</div></div></div>`}
       <dl class="card facts" style=${{ margin: 0 }}>
         <div><dt>${r.trial ? 'After the trial' : 'Amount'}</dt><dd>${amountLine(r)}</dd></div>${r.amount > 0 && r.cycle !== 'one-time' && html`<div><dt>Per year</dt><dd>${money(R.monthlyEq({ ...r, status: 'active' }, true) * 12, R.curOf(r))}</dd></div>`}
@@ -1000,7 +1000,7 @@ function Drawer({ r, ctx, onClose }) {
           <div><${Btn} v="secondary" sm icon="bell" onClick=${ctx.enableNotifications}>Turn on notifications<//></div>`}
         <span aria-live="polite">${mail.s === 'notif' ? html`<span class="msg ok"><${Icon} n="circle-check" c="xs" />${mail.msg}</span>` : mail.s === 'notif-err' ? html`<span class="msg err" role="alert"><${Icon} n="info" c="xs" />${mail.msg}</span>` : ''}</span></div>`)}
       <div class="col gap12"><b>History</b>${[...r.history].reverse().map((h) => html`<div class="row gap12"><span class="logo sm" style=${{ background: 'var(--subtle)', color: 'var(--text-2)' }}><${Icon} n=${{ created: 'calendar-plus', reminded: 'bell-ring', postponed: 'hourglass', cancelled: 'circle-x', kept: 'circle-check', edited: 'pencil' }[h.type] || 'info'} c="xs" /></span><div><div>${h.text}</div><div class="small c3">${fmt(h.date)}</div></div></div>`)}</div>
-      <button type="button" class="link danger-link" onClick=${() => ctx.confirm({ title: `Delete the ${r.name} reminder?`, body: `This removes the reminder, its note and history from Renewal Reminder. It doesn’t cancel your ${r.name} subscription.`, tip: 'Stopped paying? Use “I cancelled it” instead — it keeps the history.', ok: 'Delete reminder', danger: true, onOk: () => ctx.remove(r.id) })}><${Icon} n="trash" c="s" />Delete reminder</button>
+      <button type="button" class="link danger-link" onClick=${() => ctx.confirm({ title: `Delete the ${r.name} reminder?`, body: `This removes the reminder, its note and history from RenewDuck. It doesn’t cancel your ${r.name} subscription.`, tip: 'Stopped paying? Use “I cancelled it” instead — it keeps the history.', ok: 'Delete reminder', danger: true, onOk: () => ctx.remove(r.id) })}><${Icon} n="trash" c="s" />Delete reminder</button>
     </div>
     ${r.status !== 'cancelled' && (decideNow ? html`<div class="drawer-foot" role="group" aria-labelledby="dr-q">${missedOn && html`<span class="msg warn ic-top"><${Icon} n="alert" c="xs" />${`Charged on ${fmt(missedOn)} with no decision. Did you keep it or cancel it?`}</span>`}<span class="small c2" id="dr-q">What did you decide?</span>
       <div class="row gap8"><${Btn} icon="check" full onClick=${() => { ctx.decide(r.id, 'kept'); onClose(); }}>Keep it<//><${Btn} v="secondary" icon="x" full onClick=${() => { ctx.decide(r.id, 'cancelled'); onClose(); }}>I cancelled it<//></div>

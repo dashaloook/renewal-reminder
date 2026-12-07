@@ -1,4 +1,4 @@
-// Renewal Reminder — languages (Ukrainian by default, English as an option).
+// RenewDuck — languages (Ukrainian by default, English as an option).
 //
 // How it works
 // - The app's text is written in English. Every element goes through one function (RRI18n.h, used by

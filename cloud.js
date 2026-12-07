@@ -1,4 +1,4 @@
-// Renewal Reminder — real accounts with Firebase (Google sign-in + Firestore).
+// RenewDuck — real accounts with Firebase (Google sign-in + Firestore).
 //
 // Security model
 // - The Firebase web config (firebase-config.js) is NOT a secret: it only says which

@@ -1,4 +1,4 @@
-# Renewal Reminder
+# RenewDuck
 
 **Live:** https://renewduck.vercel.app · **Code:** https://github.com/dashaloook/renewal-reminder
 

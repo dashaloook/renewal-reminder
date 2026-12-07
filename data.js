@@ -1,4 +1,4 @@
-// Renewal Reminder — single mock-data module (demo only, no backend)
+// RenewDuck — single mock-data module (demo only, no backend)
 // All dates are computed relative to "today" so the prototype never goes stale.
 (function () {
   const DAY = 864e5;
