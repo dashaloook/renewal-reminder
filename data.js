@@ -161,6 +161,10 @@
       const created = off(-(30 + (offset % 20)));
       const remind = extra.remind || 7;
       const history = [{ type: 'created', date: created, text: 'Created' }];
+      if (cycle !== 'one-time' && !(extra.status === 'unfinished')) {   // the demo's last renewal was already decided
+        const prev = stepBack(parse(off(offset)), cycle, parse(off(offset)).getDate());
+        if (prev && iso(prev) >= created && prev <= today()) history.push({ type: 'kept', date: iso(addDays(prev, -2)), text: 'Decided: Keep it' });
+      }
       const r = {
         id, name, category, amount, cycle, date: off(offset), remind, channel: 'browser',
         link: (TEMPLATES.find((t) => t.name === name) || {}).url || '', note: extra.note || '', status: extra.status || 'active', reason: extra.reason || '',
@@ -212,15 +216,34 @@
   }
 
   // roll recurring dates forward if the stored demo is older than today
+  // ---------- charges that passed, and decisions about them ----------
+  // A decision (keep / cancel) answers the charge it was made for: made at most a reminder window
+  // (at least 7 days) before that charge, or any time after it.
+  const stepBack = (d, cycle, anchor) => { const s = cycleSpan(cycle); if (!s) return null; return s.unit === 'day' ? addDays(d, -s.n) : s.unit === 'week' ? addDays(d, -7 * s.n) : addMonths(d, -s.n, anchor); };
+  const createdOn = (r) => { const c = (r.history || []).find((h) => h.type === 'created'); return c ? c.date : ''; };
+  const decisionWindow = (r) => Math.max(Number(r.remind) || 0, 7);
+  const decidedFor = (r, chargeIso) => { const from = iso(addDays(parse(chargeIso), -decisionWindow(r)));
+    return (r.history || []).some((h) => (h.type === 'kept' || h.type === 'cancelled') && h.date >= from); };
+  // The charge before the current date (recurring reminders); '' if none since the reminder was added.
+  const lastCharge = (r) => { if (r.cycle === 'one-time' || !cycleSpan(r.cycle)) return '';
+    const prev = stepBack(parse(r.date), r.cycle, parse(r.date).getDate()); if (!prev || prev > today()) return '';
+    const start = r.since && r.since > createdOn(r) ? r.since : createdOn(r); const p = iso(prev);
+    return start && p < start ? '' : p; };
+  // A charge that went through with no decision from the person: shown until they say keep or cancel.
+  const missedCharge = (r) => { if (r.status === 'cancelled' || r.status === 'unfinished') return '';
+    const p = lastCharge(r); return p && !decidedFor(r, p) ? p : ''; };
+  // Is the current renewal already decided ("keep")?
+  const keptNow = (r) => decidedFor(r, r.date) && (r.history || []).slice().reverse().find((h) => h.type === 'kept' || h.type === 'cancelled').type === 'kept';
+
   function rollForward(list) {
     return list.map((r) => {
       if (r.cycle === 'one-time' || r.status === 'cancelled') return r;
       let d = parse(r.date); const anchor = d.getDate(); let g = 0;
       while (d < today() && g++ < 200) d = step(d, r.cycle, anchor);
-      // A free trial whose end date has passed is now a paid subscription.
-      return { ...r, date: iso(d), ...(r.trial && g > 0 ? { trial: false } : {}) };
+      // A free trial whose end date has passed is now a paid subscription; a "keep" was for the renewal that passed.
+      return { ...r, date: iso(d), ...(r.trial && g > 0 ? { trial: false } : {}), ...(r.status === 'kept' && g > 0 ? { status: 'active' } : {}) };
     });
   }
 
-  window.RR = { DAY, today, iso, parse, addDays, addMonths, daysUntil, off, USER, CATEGORIES, CYCLES, REASONS, TONES, TEMPLATES, tplRank, priceOf, cycleSpan, step, CUSTOM_RE, RATES, convert, setMain, curOf, inMain, seedReminders, occurrences, analytics, monthlyEq, yearly, isActive, rollForward, SEED_STATS: { onTime: 7, total: 8 } };
+  window.RR = { DAY, today, iso, parse, addDays, addMonths, daysUntil, off, USER, CATEGORIES, CYCLES, REASONS, TONES, TEMPLATES, tplRank, priceOf, cycleSpan, step, CUSTOM_RE, RATES, convert, setMain, curOf, inMain, seedReminders, occurrences, analytics, monthlyEq, yearly, isActive, rollForward, stepBack, lastCharge, missedCharge, decidedFor, keptNow, SEED_STATS: { onTime: 7, total: 8 } };
 })();

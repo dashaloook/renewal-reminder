@@ -896,3 +896,9 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 /* Long names and emails end with … instead of being cut off */
 .profile-txt{min-width:0}
 .profile-txt>b,.profile-txt>.small{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Charges that already went through stay in the calendar (muted); a missed one (no decision) is red until answered */
+.cal-chip.past{background:var(--subtle);border-color:transparent;color:var(--text-2)}
+.cal-chip.past .logo.xs{opacity:.75}
+.ucard.missed{border-color:var(--danger-subtle);box-shadow:inset 3px 0 0 var(--danger)}
+.missed-reason .cb{color:var(--danger)}
