@@ -533,8 +533,8 @@ def test_form_picks_a_service_first_then_shows_its_details(page: Page, base_url,
     expect(page.locator("#f-name")).to_have_value("Spotify")
     for h in ["When you pay", "Price", "Reminder"]:
         expect(page.get_by_role("heading", name=h, exact=True)).to_be_visible()
-    expect(page.locator("details.more summary")).to_contain_text("Cancel link added")   # the service's link, tucked away
-    expect(page.locator("#f-link")).not_to_be_visible()
+    expect(page.locator("#f-link")).not_to_be_visible()                          # the service's link, tucked away under More details
+    expect(page.locator("#f-link")).to_have_value(re.compile("spotify.com"))
     page.get_by_role("button", name="Choose another service").click()
     expect(page.locator("#tpl")).to_be_focused()
     expect(page.locator("#f-name")).to_have_count(0)
@@ -854,9 +854,17 @@ def test_every_screen_is_fully_ukrainian(page: Page, base_url, errors):
     page.locator("#tpl").fill(""); page.keyboard.press("Escape"); page.locator("h1").first.click()
     page.locator(".chip.dashed").click(); page.wait_for_timeout(200)                # enter manually
     page.locator("#f-name").fill("Тест")
+    for days in (2, 0):                                                         # "only N days left…" / "renews today…" hints
+        page.locator("#f-date").click(); page.wait_for_timeout(150)
+        cell = page.locator(f'[data-d="{iso(days)}"]')
+        if cell.count() and cell.first.is_visible():
+            cell.first.click(); page.wait_for_timeout(150); grab(f"date in {days} days")
+        else:
+            page.keyboard.press("Escape")
     page.get_by_role("switch").check(); grab("trial")
     page.locator(".cycle-seg button").last.click(); grab("custom interval")
     page.locator("details.more summary").click(); grab("more details")
+    page.locator("#f-link").fill("netflix.com/cancelplan"); page.wait_for_timeout(150); grab("cancel link hint")
     page.locator("form button[type=submit]").first.click(); page.wait_for_timeout(300); grab("errors")
     brands = page.evaluate("RR.TEMPLATES.map((t) => t.name.toLowerCase())")
     is_brand_piece = lambda m: any(m.strip().lower() in b for b in brands)                # e.g. the typed "Net" + "flix"
@@ -884,3 +892,22 @@ def test_a_missed_charge_stays_visible_until_decided(page: Page, base_url, error
     page.goto(base_url + "/#/dashboard")
     card.get_by_role("button", name="I keep it").click()
     expect(page.locator(".ucard.missed", has_text="QA Missed")).to_have_count(0)  # answered: gone from the list
+
+
+def test_choosing_another_service_asks_before_clearing(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    page.goto(base_url + "/#/new")
+    page.locator(".chip", has_text="Netflix").first.click()
+    page.get_by_role("button", name="Choose another service").click()        # nothing typed yet: no question
+    expect(page.locator("#tpl")).to_be_visible()
+    page.keyboard.press("Escape"); page.locator("h1").first.click()            # the search opens its suggestions; close them
+    page.locator(".chip", has_text="Netflix").first.click()
+    page.locator("#f-amount").fill("9.99")                                     # the person's own input
+    page.get_by_role("button", name="Choose another service").click()
+    dialog = page.get_by_role("alertdialog", name="Choose another service?")
+    expect(dialog).to_be_visible()
+    dialog.get_by_role("button", name="Cancel").click()
+    expect(page.locator("#f-amount")).to_have_value("9.99")                    # kept
+    page.get_by_role("button", name="Choose another service").click()
+    page.get_by_role("alertdialog", name="Choose another service?").get_by_role("button", name="Choose another").click()
+    expect(page.locator("#tpl")).to_be_visible()

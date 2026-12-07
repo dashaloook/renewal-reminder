@@ -879,8 +879,8 @@ function Dashboard({ ctx }) {
       ${[['This month', money(a.month), 'Average per month' + mixedNote], ['Per year (projection)', money(a.year), 'Next 12 months, incl. one-off costs'], ['Next 30 days', `${a.next30Count} charge${a.next30Count === 1 ? '' : 's'}`, `${money(a.next30Sum)} in total`], ['Decided on time', state.stats.total ? `${state.stats.onTime} of ${state.stats.total}` : '—', state.stats.total ? 'Decided before the charge' : 'Fills in after your first decision']].map(([l, v, c]) => html`<div class="card kpi"><div class="c2">${l}</div><div class="v">${v}</div><div class="small c3">${c}</div></div>`)}
     </section>
     <section class="charts">
-      <div class="card pad24 col gap16 chart-card"><div><h2 class="h3">Spend by category</h2><span class="small c3">Projected per year · tap a category to see it in the calendar</span></div><${CatBars} data=${a.byCat} /></div>
-      <div class="card pad24 col gap16 chart-card"><div><h2 class="h3">Charges over the next 6 months</h2><span class="small c3">Total per month · tap a month to open it</span></div>
+      <div class="card pad24 col gap16 chart-card"><div><h2 class="h3">Spend by category</h2></div><${CatBars} data=${a.byCat} /></div>
+      <div class="card pad24 col gap16 chart-card"><div><h2 class="h3">Charges over the next 6 months</h2></div>
         ${chartErr ? html`<div class="empty" style=${{ background: 'var(--subtle)', borderRadius: 12, padding: 32 }}><span class="ic t-amber"><${Icon} n="alert" /></span><b>We couldn’t load this chart</b><span class="c2">Your reminders are safe. Check your connection and try again.</span><${Btn} v="secondary" sm icon="refresh" loading=${retrying} onClick=${() => { setRetrying(true); setTimeout(() => { setRetrying(false); if (navigator.onLine) { QS = QS === 'error' ? null : QS; ctx.update(() => ({ loadFail: false })); setChartErr(false); } }, 700); }}>Try again<//></div>` : html`<${MonthBars} data=${a.months} />`}
       </div>
     </section>
@@ -961,7 +961,7 @@ function Drawer({ r, ctx, onClose }) {
   const resend = () => ctx.auth.resendVerification().then(() => setMail({ s: 'sent', msg: `Confirmation link sent to ${R.USER.email}. Open it, then send the test email again.` })).catch((e) => setMail({ s: 'error', msg: ctx.auth.friendly(e) }));
   return html`<div class="scrim" onClick=${onClose}></div>
   <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="dr-h" ref=${ref}>
-    <div class="row gap12" style=${{ padding: 24, borderBottom: '1px solid var(--muted)' }}><${Logo} r=${r} size="lg" /><div class="grow"><h2 class="h2" id="dr-h">${r.name}</h2><span class="c2">${cat(r.category).one}${r.plan ? ` · ${r.plan}` : ''} · ${cyc(r.cycle).label}</span></div><button class="icon-btn" aria-label="Edit reminder" title="Edit" onClick=${() => { onClose(); go('edit/' + r.id); }}><${Icon} n="pencil" c="s" /></button><button class="icon-btn" aria-label="Close details" onClick=${onClose} data-autofocus><${Icon} n="x" c="s" /></button></div>
+    <div class="row gap12" style=${{ padding: 24, borderBottom: '1px solid var(--muted)' }}><${Logo} r=${r} size="lg" /><div class="grow"><h2 class="h2" id="dr-h">${r.name}</h2><span class="c2">${cat(r.category).one}${r.plan ? ' · ' : ''}${r.plan || ''} · ${cyc(r.cycle).label}</span></div><button class="icon-btn" aria-label="Edit reminder" title="Edit" onClick=${() => { onClose(); go('edit/' + r.id); }}><${Icon} n="pencil" c="s" /></button><button class="icon-btn" aria-label="Close details" onClick=${onClose} data-autofocus><${Icon} n="x" c="s" /></button></div>
     <div class="drawer-body">
       <div class="row wrap"><${UrgBadge} r=${r} /><${StatusBadge} r=${r} />${r.trial && html`<span class="badge t-amber">Free trial</span>`}</div>
       ${r.status === 'unfinished' && html`<div class="reason"><span class="cb"><${Icon} n="hourglass" /></span><div><b>Postponed because: ${r.reason}</b><div class="small c2">${r.followUp ? `Follow-up on ${fmt(r.followUp)}.` : ''}${r.note ? ` Your note: “${r.note}”` : ''}</div></div></div>`}
@@ -1193,7 +1193,9 @@ function CreateForm({ ctx, editId }) {
   const leadDays = (date) => (date ? R.daysUntil(date) : null);
   // A reminder can't fire in the past: only offer lead times that fit before the charge, and fall back to the largest that fits.
   const fitRemind = (p, date) => { const l = leadDays(date); if (l === null) return p; if (l < 1) return 0; const ok = REMIND_OPTS.filter((o) => o <= Math.min(p, l)); return ok.length ? ok[ok.length - 1] : 1; };
+  const [edited, setEdited] = useState(false); // the person typed or chose something themselves
   const set = (k, v) => {
+    setEdited(true);
     setF((x) => (k === 'date' ? { ...x, date: v, remind: fitRemind(pref, v) } : { ...x, [k]: v })); setDirty(true); if (errors[k]) setErrors((e) => ({ ...e, [k]: undefined }));
   };
   // However the date got here (typed, picked from a service, or an older reminder opened for editing),
@@ -1222,7 +1224,9 @@ function CreateForm({ ctx, editId }) {
   const applyTpl = (t) => { setF((x) => { const price = R.priceOf(t, x.currency); const pl = (t.plans || []).find((p) => R.priceOf({ base: t.base, ua: t.ua, prices: p[1] }, x.currency) === price); return { ...x, link: t.url || x.link || '', name: t.name, category: t.category, amount: price ? String(price) : '', cycle: t.cycle, tone: t.tone, plan: pl ? pl[0] : '' }; }); setTpl(t.name); setQ(''); setOpen(false); setDirty(true); setErrors({}); setTimeout(() => { const el = document.getElementById(f.date ? 'f-amount' : 'f-date'); if (el) el.focus(); }, 0); };
   const manual = () => { setF((x) => ({ ...blank, name: q.trim() })); setTpl(null); setManualOn(true); setOpen(false); setQ(''); setTimeout(() => { const el = document.getElementById('f-name'); if (el) el.focus(); }, 0); };
   // Back to the service list; what's tied to the old service (name, price, link…) goes, the date stays.
-  const changeSvc = () => { setF((x) => ({ ...blank, date: x.date, remind: x.remind, channel: x.channel })); setTpl(null); setManualOn(false); setErrors({}); setTimeout(() => { const el = document.getElementById('tpl'); if (el) { el.focus(); setOpen(true); } }, 0); };
+  // If the person already filled something in, ask first, so nothing is lost by accident.
+  const changeSvc = () => (edited ? ctx.confirm({ title: 'Choose another service?', body: 'What you’ve filled in for this service will be cleared. The date and reminder stay.', ok: 'Choose another', onOk: backToServices }) : backToServices());
+  const backToServices = () => { setF((x) => ({ ...blank, date: x.date, remind: x.remind, channel: x.channel })); setTpl(null); setManualOn(false); setErrors({}); setEdited(false); setTimeout(() => { const el = document.getElementById('tpl'); if (el) { el.focus(); setOpen(true); } }, 0); };
   const cancel = useCallback(() => { const leave = () => go(editing ? 'reminders' : 'dashboard'); if (dirty && !done) ctx.confirm({ title: 'Discard this reminder?', body: 'You’ve started filling it in. If you leave now, these changes won’t be saved.', ok: 'Discard', onOk: leave }); else leave(); }, [dirty, done]);
   useEffect(() => { const h = () => cancel(); addEventListener('rr-cancel', h); return () => removeEventListener('rr-cancel', h); }, [cancel]);
   const amountNum = parseFloat(String(f.amount).replace(',', '.'));
@@ -1274,16 +1278,14 @@ function CreateForm({ ctx, editId }) {
   // The chosen plan is saved with the reminder; older reminders without one match by price.
   const planIdx = !plans ? -1 : f.plan ? plans.findIndex((p) => p[0] === f.plan) : plans.findIndex((p) => String(planPrice(p, f.currency)) === String(f.amount));
   const planPriced = planIdx >= 0 && String(planPrice(plans[planIdx], f.currency)) === String(f.amount);
-  const pickPlan = (p) => { setDirty(true); setErrors((e) => ({ ...e, amount: undefined })); setF((x) => ({ ...x, plan: p[0], amount: String(planPrice(p, x.currency)), cycle: p[2] || tplData.cycle })); };
+  const pickPlan = (p) => { setDirty(true); setEdited(true); setErrors((e) => ({ ...e, amount: undefined })); setF((x) => ({ ...x, plan: p[0], amount: String(planPrice(p, x.currency)), cycle: p[2] || tplData.cycle })); };
   // Changing the currency of a typical price converts it; a price the person typed stays as typed.
-  const setCur = (c) => { setDirty(true); setF((x) => ({ ...x, currency: c, amount: planPriced ? String(planPrice(plans[planIdx], c)) : priceFromTpl ? String(R.priceOf(tplData, c)) : x.amount })); };
+  const setCur = (c) => { setDirty(true); setEdited(true); setF((x) => ({ ...x, currency: c, amount: planPriced ? String(planPrice(plans[planIdx], c)) : priceFromTpl ? String(R.priceOf(tplData, c)) : x.amount })); };
   const picking = !editing && !tpl && !manualOn;
   const trial = !isDoc && !!f.trial;
   const isCustom = R.CUSTOM_RE.test(f.cycle || ''); const span = isCustom ? R.cycleSpan(f.cycle) : null;
   // A free trial: remind 3 days before it turns paid (unless the person picks otherwise); back to 7 when switched off.
-  const setTrial = (on) => { const p = on ? 3 : 7; setPref(p); setDirty(true); setF((x) => ({ ...x, trial: on, remind: fitRemind(p, x.date) })); };
-  const linkFromTpl = !!(tplData && tplData.url && f.link === tplData.url);
-  const moreSum = [f.link && (linkFromTpl ? 'Cancel link added' : 'Cancel link'), f.note && 'Note'].filter(Boolean);
+  const setTrial = (on) => { const p = on ? 3 : 7; setPref(p); setDirty(true); setEdited(true); setF((x) => ({ ...x, trial: on, remind: fitRemind(p, x.date) })); };
   return html`<div class="col gap4"><span class="small c3">My reminders › ${editing ? 'Edit' : 'New'}</span><div class="page-head"><h1 class="h1">${editing ? `Edit ${editing.name}` : 'Add a reminder'}</h1><${Btn} v="ghost" sm icon="x" class="ph-add" onClick=${cancel}>Cancel<//></div><p class="body-l c2" style=${{ margin: 0 }}>${picking ? 'Pick a service to prefill, or enter it yourself. Takes about 30 seconds.' : editing ? 'Change what you need. The reminder updates when you save.' : 'Check the details and choose when to be reminded.'}</p></div>
   <form class=${'form-layout' + (picking ? ' picking' : '')} onSubmit=${submit} noValidate>
     <div class="card col gap24 form-card">
@@ -1335,17 +1337,17 @@ function CreateForm({ ctx, editId }) {
       <section class="fsec" aria-labelledby="s-rem"><h2 class="fsec-h" id="s-rem">Reminder</h2>
       <div class="field"><span class="flabel" id="rm-l">Remind me (days before)</span><div class="row wrap" role="radiogroup" aria-labelledby="rm-l">${((leadDays(f.date) !== null && leadDays(f.date) < 1) ? [0, ...REMIND_OPTS] : REMIND_OPTS).map((d) => { const lead = leadDays(f.date); const off = d > 0 && lead !== null && lead < d; return html`<button type="button" class="chip" role="radio" aria-checked=${f.remind === d} disabled=${off} title=${off ? `Your charge is ${lead < 1 ? 'today or past' : 'in ' + lead + (lead === 1 ? ' day' : ' days')} — too late for ${d} days before` : undefined} onClick=${() => { if (d === 0) return; setPref(d); set('remind', d); }}>${f.remind === d && html`<${Icon} n="check" c="s" />`}${d === 0 ? 'On the day' : `${d} ${d === 1 ? 'day' : 'days'}`}</button>`; })}</div>
         ${(() => { const lead = leadDays(f.date);
-          if (lead !== null && lead < 1) return html`<span class="msg hint"><${Icon} n="info" c="xs" />${lead === 0 ? 'It renews today' : 'This date has passed'}, so we’ll remind you today.</span>`;
-          if (lead !== null && f.remind < pref) return html`<span class="msg hint"><${Icon} n="info" c="xs" />Only ${lead} ${lead === 1 ? 'day' : 'days'} left, so we’ll remind you ${f.remind} ${f.remind === 1 ? 'day' : 'days'} before.</span>`;
+          if (lead !== null && lead < 1) return html`<span class="msg hint"><${Icon} n="info" c="xs" />${lead === 0 ? 'It renews today, so we’ll remind you today.' : 'This date has passed, so we’ll remind you today.'}</span>`;
+          if (lead !== null && f.remind < pref) return html`<span class="msg hint"><${Icon} n="info" c="xs" />${`Only ${lead} ${lead === 1 ? 'day' : 'days'} left, so we’ll remind you ${f.remind} ${f.remind === 1 ? 'day' : 'days'} before.`}</span>`;
           return null; })()}</div>
       <div class="field"><span class="flabel" id="ch-l">Channel</span><div class="seg" role="radiogroup" aria-labelledby="ch-l">${[['browser', 'Browser'], ['email', 'Email']].map(([id, l]) => html`<button type="button" role="radio" aria-checked=${f.channel === id} onClick=${() => set('channel', id)}>${l}</button>`)}</div>
         ${f.channel === 'browser' && !ctx.state.notif && html`<div class="msg-box notif-inline">${ctx.state.notifBlocked
           ? html`<span class="msg warn"><${Icon} n="bell-off" c="xs" />Notifications are blocked for this site. Allow them in your browser’s site settings, or choose Email.</span>`
           : html`<span class="msg hint"><${Icon} n="bell" c="xs" />Browser reminders need notifications on this device. <button type="button" class="link" onClick=${ctx.enableNotifications}>Allow notifications</button></span>`}</div>`}</div>
       </section>
-      <details class="fsec more" open=${moreOpen} onToggle=${(e) => setMoreOpen(e.currentTarget.open)}><summary><span class="col grow" style=${{ gap: 2 }}><span class="fsec-h">More details</span><span class="small c3">${moreSum.length ? moreSum.join(' · ') : 'Cancel link and a note, optional'}</span></span><span class="more-chev" aria-hidden="true"><${Icon} n="chevron-down" c="s" /></span></summary><div class="col gap20 more-body">
+      <details class="fsec more" open=${moreOpen} onToggle=${(e) => setMoreOpen(e.currentTarget.open)}><summary><span class="col grow" style=${{ gap: 2 }}><span class="fsec-h">More details</span></span><span class="more-chev" aria-hidden="true"><${Icon} n="chevron-down" c="s" /></span></summary><div class="col gap20 more-body">
       <div class="field"><label for="f-link">Link to cancel or manage (optional)</label><${Clear} show=${!!f.link} label="Clear link" target="f-link" onClear=${() => set('link', '')}><${GrowText} oneLine id="f-link" className=${errors.link ? 'err' : ''} inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. netflix.com/cancelplan" value=${f.link || ''} aria-invalid=${!!errors.link} aria-describedby="e-link" onInput=${(e) => set('link', e.target.value)} /><//>
-        ${errors.link ? html`<span class="msg err" id="e-link"><${Icon} n="info" c="xs" />${errors.link}</span>` : f.link && normUrl(f.link) && !(tplData && tplData.url && f.link === tplData.url) ? html`<span class="msg hint" id="e-link"><${Icon} n="info" c="xs" />Adds a “Cancel on ${hostOf(normUrl(f.link))}” shortcut. We never cancel for you.</span>` : null}</div>
+        ${errors.link ? html`<span class="msg err" id="e-link"><${Icon} n="info" c="xs" />${errors.link}</span>` : f.link && normUrl(f.link) && !(tplData && tplData.url && f.link === tplData.url) ? html`<span class="msg hint" id="e-link"><${Icon} n="info" c="xs" />${`Adds a “Cancel on ${hostOf(normUrl(f.link))}” shortcut. We never cancel for you.`}</span>` : null}</div>
       <div class="field"><label for="f-note">Note (optional)</label><${Clear} show=${!!f.note} label="Clear note" target="f-note" onClear=${() => set('note', '')}><${GrowText} id="f-note" maxlength=${NOTE_MAX} placeholder="e.g. Family plan, shared with Sam" value=${f.note} aria-describedby=${garbled(f.note) ? 'e-note' : f.note.length > NOTE_MAX - 100 ? 'n-count' : undefined} onInput=${(e) => set('note', e.target.value)} /><//>
         ${f.note.length > NOTE_MAX - 100 && html`<span class="small c3" id="n-count" aria-live="polite" style=${{ alignSelf: 'flex-end' }}>${f.note.length} / ${NOTE_MAX}</span>`}
         ${garbled(f.note) && html`<span class="msg warn" id="e-note"><${Icon} n="alert" c="xs" />Some letters came through as “?”. The app you copied from lost them — copy the text again from the original, or type it here.</span>`}</div>
@@ -1358,7 +1360,6 @@ function CreateForm({ ctx, editId }) {
     </div>`}
     <aside class="preview" aria-label="Preview">
       <div class="card pad24 col gap16" style=${{ border: '2px solid var(--brand-subtle)', borderRadius: 16 }} aria-live="polite">
-        <span class="row small cb"><${Icon} n="eye" c="s" />Preview · updates as you type</span>
         <div class="row gap12"><${Logo} r=${{ ...f, name: f.name || '?' }} /><div><b class="h3">${f.name || 'Your reminder'}</b><div class="small c3">${cat(f.category).one}${isDoc ? '' : ' · ' + cyc(f.cycle).label}</div></div></div>
         <p class="body-l" style=${{ margin: 0 }}>${f.name && f.date ? (isDoc ? `${f.name} expires on ${fmt(f.date)}. ` : trial ? `${f.name} free trial ends on ${fmt(f.date)}${f.amount && !amountBad ? `, then ${money(amountNum, f.currency)}` : ''}. ` : `${f.name} renews on ${fmt(f.date)}${f.amount && !amountBad ? `, ${money(amountNum, f.currency)}` : ''}. `) + `We’ll remind you on ${fmt(remindDate)}.` : 'Add a name and date to see your reminder here.'}</p>
         ${f.date && html`<div class="col gap12">${[['circle-check', 'Reminder set', 'Today'], ['bell', `We remind you (${f.channel === 'email' ? 'email' : 'browser'})`, fmt(remindDate)], ['calendar', `${f.name || 'It'} ${isDoc ? 'expires' : trial ? 'free trial ends' : 'renews'}${f.amount && !isDoc && !amountBad ? ' · ' + money(amountNum, f.currency) : ''}`, fmt(f.date)]].map(([ic, l, d]) => html`<div class="row gap12 ic-top"><span class="cb"><${Icon} n=${ic} c="s" /></span><div><div>${l}</div><div class="small c3">${d}</div></div></div>`)}</div>`}
