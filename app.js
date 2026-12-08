@@ -861,7 +861,7 @@ function Login({ ctx, mode = 'login' }) {
       </form>
     </div>
     <aside class="login-side" aria-hidden="true">
-      <picture><source media="(max-width: 1100px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" /><source type="image/webp" srcset="login-duck.webp?v=202612022200" /><img class="login-art" src="login-duck.jpg?v=202612021127" width="960" height="1440" alt="" fetchpriority="high" /></picture>
+      <picture><source media="(max-width: 1100px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" /><source type="image/webp" srcset="login-renewduck.webp" /><img class="login-art" src="login-renewduck.jpg" width="898" height="1440" alt="" fetchpriority="high" /></picture>
     </aside>
   </main>`;
 }
