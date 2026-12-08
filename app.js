@@ -400,6 +400,13 @@ function App() {
     }));
     showToast(`${r.name}: ${status === 'cancelled' ? 'marked as cancelled' : 'kept'}`, 'Totals updated. You can undo for 6 seconds.', snap, drawer === id ? id : null);
   };
+  // Fixing a decision made by mistake (cancelled ↔ still paying). Not a new decision, so the "decided on time" stats stay.
+  const changeDecision = (id, status) => {
+    const snap = { reminders: state.reminders };
+    const r = state.reminders.find((x) => x.id === id);
+    update((s) => ({ reminders: s.reminders.map((x) => x.id !== id ? x : R.rollForward([{ ...x, status, reason: '', followUp: '', history: [...x.history, { type: status, date: R.iso(R.today()), text: status === 'cancelled' ? 'Changed: I cancelled it' : 'Changed: I still pay for it' }] }])[0]) }));
+    showToast(status === 'cancelled' ? `${r.name}: marked as cancelled` : `${r.name}: back in your reminders`, status === 'cancelled' ? 'Totals updated. You can undo for 6 seconds.' : 'It counts in your totals again. You can undo for 6 seconds.', snap, drawer === id ? id : null);
+  };
   const postpone = (id, reason, note, followUp, silent) => {
     const r = state.reminders.find((x) => x.id === id);
     update((s) => ({ reminders: s.reminders.map((x) => x.id !== id ? x : { ...x, status: 'unfinished', reason, followUp, note: note || x.note, history: [...x.history, { type: 'postponed', date: R.iso(R.today()), text: `Postponed because: ${reason}` }] }) }));
@@ -482,7 +489,7 @@ function App() {
     try { localStorage.setItem('rr-notified', JSON.stringify(seen)); } catch (e) { /* ok */ }
   }, [notifOn, state.authed, state.reminders]);
 
-  const ctx = { state: view, update, decide, postpone, remove, upsert, openDrawer: setDrawer, openLater: setLater, showToast, reset, logout, signIn, auth, confirm: setConfirm, added, setAdded, demo: QS, setDemo, enableNotifications, emailIfDueNow, openDeleteAccount: cloud ? () => setDelAccount(true) : null };
+  const ctx = { state: view, update, decide, changeDecision, postpone, remove, upsert, openDrawer: setDrawer, openLater: setLater, showToast, reset, logout, signIn, auth, confirm: setConfirm, added, setAdded, demo: QS, setDemo, enableNotifications, emailIfDueNow, openDeleteAccount: cloud ? () => setDelAccount(true) : null };
   // Opened from a notification: /?open=<reminder id>&act=keep|later|open. Handled once this
   // person's reminders have loaded (after sign-in too), then removed from the address.
   const fromNotif = useRef((() => { try { const q = new URLSearchParams(location.search); return q.get('open') ? { id: q.get('open'), act: q.get('act') || 'open' } : null; } catch (e) { return null; } })());
@@ -969,7 +976,8 @@ function Drawer({ r, ctx, onClose }) {
       ${r.status !== 'cancelled' ? html`<div class="col gap12">
         <${ServiceLink} r=${r} />
         <span class="small c3">${r.link ? `Opens ${hostOf(r.link)} in a new tab. ` : ''}RenewDuck never cancels anything for you — you do it on the service, then tell us here.</span></div>`
-      : html`<div class="reason"><${Icon} n="x" /><div><b>You cancelled this.</b><div class="small c2">It no longer counts in your totals.</div></div></div>`}
+      : html`<div class="decided"><span class="decided-ic"><${Icon} n="circle-x" /></span><div class="grow"><b>You cancelled this</b><div class="small c2">${`It no longer counts in your totals and we won’t remind you. Marked on ${fmt(([...r.history].reverse().find((h) => h.type === 'cancelled') || { date: R.iso(R.today()) }).date)}.`}</div>
+        <div class="decided-q"><span class="small c2">Marked it by mistake, or still paying?</span><${Btn} v="secondary" sm icon="refresh" onClick=${() => ctx.changeDecision(r.id, 'kept')}>I still pay for it<//></div></div></div>`}
       <dl class="card facts" style=${{ margin: 0 }}>
         <div><dt>${r.trial ? 'After the trial' : 'Amount'}</dt><dd>${amountLine(r)}</dd></div>${r.amount > 0 && r.cycle !== 'one-time' && html`<div><dt>Per year</dt><dd>${money(R.monthlyEq({ ...r, status: 'active' }, true) * 12, R.curOf(r))}</dd></div>`}
         <div><dt>${r.category === 'document' ? 'Expires' : r.trial ? 'Trial ends' : 'Next charge'}</dt><dd>${fmt(r.date, { day: 'numeric', month: 'long', year: 'numeric' })} (${rel(n).toLowerCase()})</dd></div>
@@ -996,7 +1004,7 @@ function Drawer({ r, ctx, onClose }) {
       <div class="row gap8"><${Btn} icon="check" full onClick=${() => { ctx.decide(r.id, 'kept'); onClose(); }}>Keep it<//><${Btn} v="secondary" icon="x" full onClick=${() => { ctx.decide(r.id, 'cancelled'); onClose(); }}>I cancelled it<//></div>
       <${Btn} v="ghost" icon="hourglass" full onClick=${() => { onClose(); ctx.openLater(r.id); }}>Decide later<//></div>`
     : html`<div class="drawer-foot calm"><span class="small c2 row gap8 ic-top"><span class="msg-ic"><${Icon} n=${R.keptNow(r) ? 'circle-check' : 'clock'} c="xs" /></span>${R.keptNow(r) ? `You’re keeping it. We’ll remind you again before the next charge.` : `Nothing to decide yet. We’ll remind you on ${fmt(remindOn)}.`}</span>
-      <button type="button" class="link small" style=${{ alignSelf: 'flex-start' }} onClick=${() => { ctx.decide(r.id, 'cancelled'); onClose(); }}>Already cancelled it?</button></div>`)}
+      <button type="button" class="link small" style=${{ alignSelf: 'flex-start' }} onClick=${() => { R.keptNow(r) ? ctx.changeDecision(r.id, 'cancelled') : ctx.decide(r.id, 'cancelled'); onClose(); }}>${R.keptNow(r) ? 'Changed your mind? I cancelled it' : 'Already cancelled it?'}</button></div>`)}
   </div>`;
 }
 

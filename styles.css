@@ -118,6 +118,9 @@ h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.01em}
 .ud-all{white-space:nowrap}
 .ud-count{min-width:24px;height:24px;padding:0 8px;border-radius:12px;background:var(--brand-subtle);color:var(--brand);font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
 .reason{display:flex;gap:12px;padding:12px;background:var(--subtle);border-radius:var(--r-s)}
+.decided{display:flex;gap:12px;padding:16px;background:var(--subtle);border-radius:var(--r-m)}
+.decided-ic{color:var(--text-2);flex:none;display:inline-flex;padding-top:2px}
+.decided-q{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--muted)}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .kpi{padding:20px}.kpi .v{font-size:28px;line-height:36px;font-weight:600;letter-spacing:-.01em;margin:4px 0}
 .charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}

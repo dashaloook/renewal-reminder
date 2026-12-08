@@ -930,3 +930,19 @@ def test_leaving_a_filled_form_through_the_sidebar_asks_first(page: Page, base_u
     page.locator(".sidebar .brand-link").click()                               # the logo asks too
     page.get_by_role("alertdialog", name="Discard this reminder?").get_by_role("button", name="Discard").click()
     expect(page).to_have_url(re.compile(r"#/dashboard$"))
+
+
+def test_a_decision_made_by_mistake_can_be_changed(page: Page, base_url, errors):
+    start_demo(page, base_url)
+    add_reminder(page, "QA Mistake", days=3).get_by_role("button", name="Go to my list").click()
+    drawer = open_details(page, "QA Mistake")
+    drawer.get_by_role("button", name="I cancelled it").click()                 # oops
+    drawer = open_details(page, "QA Mistake")
+    expect(drawer).to_contain_text("You cancelled this")
+    drawer.get_by_role("button", name="I still pay for it").click()             # fixed, without counting a new decision
+    expect(page.locator(".toast")).to_contain_text("back in your reminders")
+    expect(drawer).not_to_contain_text("You cancelled this")
+    expect(drawer).to_contain_text("Changed: I still pay for it")
+    drawer.get_by_role("button", name="Changed your mind? I cancelled it").click()   # and back again
+    drawer = open_details(page, "QA Mistake")
+    expect(drawer).to_contain_text("You cancelled this")
