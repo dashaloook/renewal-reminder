@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "dev": false } },
   "functions": {
     "api/lookup_service.py": { "maxDuration": 60 }
   },
