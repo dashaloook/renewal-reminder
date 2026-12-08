@@ -949,3 +949,23 @@ def test_a_decision_made_by_mistake_can_be_changed(page: Page, base_url, errors)
     drawer.get_by_role("button", name="Changed your mind? I cancelled it").click()   # and back again
     drawer = open_details(page, "QA Mistake")
     expect(drawer).to_contain_text("You cancelled this")
+
+
+def test_test_notification_says_where_to_look_if_it_does_not_show(page: Page, base_url, errors):
+    # The browser accepts it, but the computer can still hide it (system settings, Do Not Disturb):
+    # after a test notification we say where to look.
+    # Headless Chrome always blocks notifications: act as a browser that allows them.
+    page.add_init_script("""
+      Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+      Notification.requestPermission = async () => 'granted';
+      ServiceWorkerRegistration.prototype.showNotification = async () => {};
+      if (window.PushManager) { PushManager.prototype.getSubscription = async () => null;
+        PushManager.prototype.subscribe = async () => ({ toJSON: () => ({ endpoint: 'https://example.test/push' }) }); }
+    """)
+    start_demo(page, base_url)
+    add_reminder(page, "QA Notify", days=3).get_by_role("button", name="Go to my list").click()
+    drawer = open_details(page, "QA Notify")
+    drawer.get_by_role("button", name="Turn on notifications").click()
+    drawer.get_by_role("button", name="Send test notification").click()
+    expect(drawer.locator(".msg.ok")).to_contain_text("Test notification sent")
+    expect(drawer.locator(".notif-help")).to_contain_text("Don’t see it?")
