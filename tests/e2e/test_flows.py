@@ -883,15 +883,15 @@ def test_a_missed_charge_stays_visible_until_decided(page: Page, base_url, error
       localStorage.setItem(Object.keys(localStorage).find((k) => { try { return Array.isArray(JSON.parse(localStorage.getItem(k)).reminders); } catch (e) { return false; } }), JSON.stringify(s)); }""")
     page.reload()
     page.goto(base_url + "/#/dashboard")
-    card = page.locator(".ucard.missed", has_text="QA Missed")
+    card = page.locator(".dq-row.missed", has_text="QA Missed")
     expect(card).to_be_visible()                                               # in "decisions waiting", not gone
     expect(page.locator(".page-head")).to_contain_text("waiting for you")
     page.goto(base_url + "/#/reminders")                                       # still on its day in the calendar
     missed_day = page.evaluate("RR.iso(RR.addDays(RR.today(), -3))")
     expect(page.locator(f'[data-day="{missed_day}"] .cal-chip.missed')).to_have_count(1)
     page.goto(base_url + "/#/dashboard")
-    card.get_by_role("button", name="I keep it").click()
-    expect(page.locator(".ucard.missed", has_text="QA Missed")).to_have_count(0)  # answered: gone from the list
+    card.get_by_role("button", name="Keep it").click()
+    expect(page.locator(".dq-row.missed", has_text="QA Missed")).to_have_count(0)  # answered: gone from the list
 
 
 def test_choosing_another_service_asks_before_clearing(page: Page, base_url, errors):
