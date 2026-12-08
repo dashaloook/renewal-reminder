@@ -861,7 +861,7 @@ function Login({ ctx, mode = 'login' }) {
       </form>
     </div>
     <aside class="login-side" aria-hidden="true">
-      <picture><source media="(max-width: 1100px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" /><source type="image/webp" srcset="login-renewduck.webp" /><img class="login-art" src="login-renewduck.jpg" width="898" height="1440" alt="" fetchpriority="high" /></picture>
+      <picture><source media="(max-width: 1100px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" /><source type="image/webp" srcset="login-art.webp" /><img class="login-art" src="login-art.jpg" width="898" height="1440" alt="" fetchpriority="high" /></picture>
     </aside>
   </main>`;
 }
@@ -969,7 +969,7 @@ function Drawer({ r, ctx, onClose }) {
   const resend = () => ctx.auth.resendVerification().then(() => setMail({ s: 'sent', msg: `Confirmation link sent to ${R.USER.email}. Open it, then send the test email again.` })).catch((e) => setMail({ s: 'error', msg: ctx.auth.friendly(e) }));
   return html`<div class="scrim" onClick=${onClose}></div>
   <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="dr-h" ref=${ref}>
-    <div class="row gap12" style=${{ padding: 24, borderBottom: '1px solid var(--muted)' }}><${Logo} r=${r} size="lg" /><div class="grow"><h2 class="h2" id="dr-h">${r.name}</h2><span class="c2">${cat(r.category).one}${r.plan ? ' · ' : ''}${r.plan || ''} · ${cyc(r.cycle).label}</span></div><button class="icon-btn" aria-label="Edit reminder" title="Edit" onClick=${() => { onClose(); go('edit/' + r.id); }}><${Icon} n="pencil" c="s" /></button><button class="icon-btn" aria-label="Close details" onClick=${onClose} data-autofocus><${Icon} n="x" c="s" /></button></div>
+    <div class="row gap12 drawer-head"><${Logo} r=${r} size="lg" /><div class="grow"><h2 class="h2" id="dr-h">${r.name}</h2><span class="c2">${cat(r.category).one}${r.plan ? ' · ' : ''}${r.plan || ''} · ${cyc(r.cycle).label}</span></div><button class="icon-btn" aria-label="Edit reminder" title="Edit" onClick=${() => { onClose(); go('edit/' + r.id); }}><${Icon} n="pencil" c="s" /></button><button class="icon-btn" aria-label="Close details" onClick=${onClose} data-autofocus><${Icon} n="x" c="s" /></button></div>
     <div class="drawer-body">
       <div class="row wrap"><${UrgBadge} r=${r} /><${StatusBadge} r=${r} />${r.trial && html`<span class="badge t-amber">Free trial</span>`}</div>
       ${r.status === 'unfinished' && html`<div class="reason"><span class="cb"><${Icon} n="hourglass" /></span><div><b>Postponed because: ${r.reason}</b><div class="small c2">${r.followUp ? `Follow-up on ${fmt(r.followUp)}.` : ''}${r.note ? ` Your note: “${r.note}”` : ''}</div></div></div>`}
@@ -980,7 +980,7 @@ function Drawer({ r, ctx, onClose }) {
         <div class="decided-q"><span class="small c2">Marked it by mistake, or still paying?</span><${Btn} v="secondary" sm icon="refresh" onClick=${() => ctx.changeDecision(r.id, 'kept')}>I still pay for it<//></div></div></div>`}
       <dl class="card facts" style=${{ margin: 0 }}>
         <div><dt>${r.trial ? 'After the trial' : 'Amount'}</dt><dd>${amountLine(r)}</dd></div>${r.amount > 0 && r.cycle !== 'one-time' && html`<div><dt>Per year</dt><dd>${money(R.monthlyEq({ ...r, status: 'active' }, true) * 12, R.curOf(r))}</dd></div>`}
-        <div><dt>${r.category === 'document' ? 'Expires' : r.trial ? 'Trial ends' : 'Next charge'}</dt><dd>${fmt(r.date, { day: 'numeric', month: 'long', year: 'numeric' })} (${rel(n).toLowerCase()})</dd></div>
+        <div><dt>${r.category === 'document' ? 'Expires' : r.trial ? 'Trial ends' : 'Next charge'}</dt><dd>${fmt(r.date)} (${rel(n).toLowerCase()})</dd></div>
         ${r.since && html`<div><dt>Using since</dt><dd>${(() => { const months = Math.max(0, (R.today() - R.parse(r.since)) / (1000 * 60 * 60 * 24 * 30.44)); const paid = r.amount > 0 && r.cycle !== 'one-time' ? R.monthlyEq({ ...r, status: 'active' }, true) * months : 0;
           return `${fmt(r.since, { day: 'numeric', month: 'long', year: 'numeric' })}${paid >= 1 ? ` · about ${money(paid, R.curOf(r))} paid so far` : ''}`; })()}</dd></div>`}
         <div><dt>Remind me</dt><dd>${remindTxt(r.remind)} · ${r.channel === 'email' ? 'Email' : 'Browser'}</dd></div>
@@ -1000,9 +1000,9 @@ function Drawer({ r, ctx, onClose }) {
       <div class="col gap12"><b>History</b>${[...r.history].reverse().map((h) => html`<div class="row gap12"><span class="logo sm" style=${{ background: 'var(--subtle)', color: 'var(--text-2)' }}><${Icon} n=${{ created: 'calendar-plus', reminded: 'bell-ring', postponed: 'hourglass', cancelled: 'circle-x', kept: 'circle-check', edited: 'pencil' }[h.type] || 'info'} c="xs" /></span><div><div>${h.text}</div><div class="small c3">${fmt(h.date)}</div></div></div>`)}</div>
       <button type="button" class="link danger-link" onClick=${() => ctx.confirm({ title: `Delete the ${r.name} reminder?`, body: `This removes the reminder, its note and history from RenewDuck. It doesn’t cancel your ${r.name} subscription.`, tip: 'Stopped paying? Use “I cancelled it” instead — it keeps the history.', ok: 'Delete reminder', danger: true, onOk: () => ctx.remove(r.id) })}><${Icon} n="trash" c="s" />Delete reminder</button>
     </div>
-    ${r.status !== 'cancelled' && (decideNow ? html`<div class="drawer-foot" role="group" aria-labelledby="dr-q">${missedOn && html`<span class="msg warn ic-top"><${Icon} n="alert" c="xs" />${`Charged on ${fmt(missedOn)} with no decision. Did you keep it or cancel it?`}</span>`}<span class="small c2" id="dr-q">What did you decide?</span>
+    ${r.status !== 'cancelled' && (decideNow ? html`<div class="drawer-foot" role="group" aria-labelledby="dr-q">${missedOn && html`<span class="msg warn ic-top"><${Icon} n="alert" c="xs" />${`Charged on ${fmt(missedOn)} with no decision. Did you keep it or cancel it?`}</span>`}<span class=${'small c2' + (missedOn ? ' sr-only' : '')} id="dr-q">What did you decide?</span>
       <div class="row gap8"><${Btn} icon="check" full onClick=${() => { ctx.decide(r.id, 'kept'); onClose(); }}>Keep it<//><${Btn} v="secondary" icon="x" full onClick=${() => { ctx.decide(r.id, 'cancelled'); onClose(); }}>I cancelled it<//></div>
-      <${Btn} v="ghost" icon="hourglass" full onClick=${() => { onClose(); ctx.openLater(r.id); }}>Decide later<//></div>`
+      <${Btn} v="ghost" sm icon="hourglass" full onClick=${() => { onClose(); ctx.openLater(r.id); }}>Decide later<//></div>`
     : html`<div class="drawer-foot calm"><span class="small c2 row gap8 ic-top"><span class="msg-ic"><${Icon} n=${R.keptNow(r) ? 'circle-check' : 'clock'} c="xs" /></span>${R.keptNow(r) ? `You’re keeping it. We’ll remind you again before the next charge.` : `Nothing to decide yet. We’ll remind you on ${fmt(remindOn)}.`}</span>
       <button type="button" class="link small" style=${{ alignSelf: 'flex-start' }} onClick=${() => { R.keptNow(r) ? ctx.changeDecision(r.id, 'cancelled') : ctx.decide(r.id, 'cancelled'); onClose(); }}>${R.keptNow(r) ? 'Changed your mind? I cancelled it' : 'Already cancelled it?'}</button></div>`)}
   </div>`;
