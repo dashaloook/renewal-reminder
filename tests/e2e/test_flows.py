@@ -862,6 +862,9 @@ def test_every_screen_is_fully_ukrainian(page: Page, base_url, errors):
         else:
             page.keyboard.press("Escape")
     page.get_by_role("switch").check(); grab("trial")
+    assert page.locator(".cycle-seg").count() == 0 and page.locator("#f-since").count() == 0  # trial: no cycle row, no "Using since"
+    assert page.locator(".per-select").count() == 1  # how often after the trial sits next to the price
+    page.get_by_role("switch").uncheck()  # the billing cycle row is hidden during a free trial
     page.locator(".cycle-seg button").last.click(); grab("custom interval")
     page.locator("details.more summary").click(); grab("more details")
     page.locator("#f-link").fill("netflix.com/cancelplan"); page.wait_for_timeout(150); grab("cancel link hint")
