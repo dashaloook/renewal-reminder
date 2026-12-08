@@ -861,7 +861,7 @@ function Login({ ctx, mode = 'login' }) {
       </form>
     </div>
     <aside class="login-side" aria-hidden="true">
-      <picture><source media="(max-width: 1100px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" /><source type="image/webp" srcset="login-art.webp" /><img class="login-art" src="login-art.jpg" width="898" height="1440" alt="" fetchpriority="high" /></picture>
+      <picture><source media="(max-width: 1100px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" /><source type="image/webp" srcset="login-art-2.webp" /><img class="login-art" src="login-art-2.jpg" width="1200" height="1560" alt="" fetchpriority="high" /></picture>
     </aside>
   </main>`;
 }
@@ -950,7 +950,9 @@ function Row({ r, ctx, isNew }) {
 
 // ---------- Drawer ----------
 function Drawer({ r, ctx, onClose }) {
-  const ref = useOverlay(onClose); const n = R.daysUntil(r.date);
+  const ref = useOverlay(onClose);
+  // On small screens the details are a full page: the page behind mustn't scroll (no second scrollbar).
+  useEffect(() => { document.documentElement.classList.add('drawer-open'); return () => document.documentElement.classList.remove('drawer-open'); }, []); const n = R.daysUntil(r.date);
   // Ask "keep or cancel?" only when it's time to decide: a postponed decision, or the charge is inside the reminder window.
   // Months away there is nothing to decide, so the panel says when we'll ask instead.
   const missedOn = R.missedCharge(r);
@@ -969,7 +971,7 @@ function Drawer({ r, ctx, onClose }) {
   const resend = () => ctx.auth.resendVerification().then(() => setMail({ s: 'sent', msg: `Confirmation link sent to ${R.USER.email}. Open it, then send the test email again.` })).catch((e) => setMail({ s: 'error', msg: ctx.auth.friendly(e) }));
   return html`<div class="scrim" onClick=${onClose}></div>
   <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="dr-h" ref=${ref}>
-    <div class="row gap12 drawer-head"><${Logo} r=${r} size="lg" /><div class="grow"><h2 class="h2" id="dr-h">${r.name}</h2><span class="c2">${cat(r.category).one}${r.plan ? ' · ' : ''}${r.plan || ''} · ${cyc(r.cycle).label}</span></div><button class="icon-btn" aria-label="Edit reminder" title="Edit" onClick=${() => { onClose(); go('edit/' + r.id); }}><${Icon} n="pencil" c="s" /></button><button class="icon-btn" aria-label="Close details" onClick=${onClose} data-autofocus><${Icon} n="x" c="s" /></button></div>
+    <div class="row gap12 drawer-head"><${Logo} r=${r} size="lg" /><div class="grow"><h2 class="h2" id="dr-h">${r.name}</h2><span class="c2">${cat(r.category).one}${r.plan ? ' · ' : ''}${r.plan || ''} · ${cyc(r.cycle).label}</span></div><button class="icon-btn" aria-label="Edit reminder" title="Edit" onClick=${() => { onClose(); go('edit/' + r.id); }}><${Icon} n="pencil" c="s" /></button><button class="icon-btn dr-close" aria-label="Close details" onClick=${onClose} data-autofocus><span class="dr-x"><${Icon} n="x" c="s" /></span><span class="dr-back"><${Icon} n="chevron-left" /></span></button></div>
     <div class="drawer-body">
       <div class="row wrap"><${UrgBadge} r=${r} /><${StatusBadge} r=${r} />${r.trial && html`<span class="badge t-amber">Free trial</span>`}</div>
       ${r.status === 'unfinished' && html`<div class="reason"><span class="cb"><${Icon} n="hourglass" /></span><div><b>Postponed because: ${r.reason}</b><div class="small c2">${r.followUp ? `Follow-up on ${fmt(r.followUp)}.` : ''}${r.note ? ` Your note: “${r.note}”` : ''}</div></div></div>`}
