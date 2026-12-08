@@ -693,6 +693,9 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 /* amount with its own currency */
 .amount-row{display:flex;gap:8px;align-items:stretch}
 .amount-row .cur-select{width:auto;flex:none;padding-right:28px}
+.amount-row .per-select{width:auto;flex:none;padding-right:28px}
+.amount-row .input-wrap{min-width:0}
+@media (max-width:520px){.amount-row{flex-wrap:wrap}.amount-row .per-select{flex:1 1 100%;width:100%}}
 
 /* language switch on the log in screen */
 .login-lang{display:flex;justify-content:center}
