@@ -103,13 +103,25 @@ h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.01em}
 .banner{display:flex;align-items:center;gap:16px;padding:16px 20px;background:var(--brand-subtle);border-radius:var(--r-m)}
 .banner .ic{width:40px;height:40px;border-radius:50%;background:var(--surface);display:inline-flex;align-items:center;justify-content:center;color:var(--brand);flex:none}
 .hero{background:var(--surface);border:2px solid var(--brand-subtle);border-radius:var(--r-l);padding:24px;box-shadow:var(--shadow-s);display:flex;flex-direction:column;gap:16px}
-.ucards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
-.ucard{border:1px solid var(--muted);border-radius:var(--r-m);padding:20px;display:flex;flex-direction:column;gap:16px}
+.dq{list-style:none;margin:0;padding:0;border:1px solid var(--muted);border-radius:var(--r-m);overflow:hidden}
+.dq-row{display:flex;align-items:center;gap:16px;padding:12px 16px 12px 12px}
+.dq-row+.dq-row{border-top:1px solid var(--muted)}
+.dq-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0;background:none;border:0;padding:4px;margin:-4px;border-radius:var(--r-s);text-align:left;font:inherit;color:inherit;cursor:pointer}
+.dq-main:hover .dq-name{text-decoration:underline;text-underline-offset:3px}
+.dq-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dq-name{font-size:16px;font-weight:600}
+.dq-why{font-size:14px;line-height:20px;color:var(--text-2)}
+.dq-why .icon{vertical-align:-2px;margin-right:6px}
+.dq-row.missed .dq-why{color:var(--danger)}.dq-row.later .dq-why{color:var(--brand)}
+.dq-amt{color:var(--text-2)}
+.dq-act{display:flex;gap:8px;flex:none}
+.ud-all{white-space:nowrap}
+.ud-count{min-width:24px;height:24px;padding:0 8px;border-radius:12px;background:var(--brand-subtle);color:var(--brand);font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
 .reason{display:flex;gap:12px;padding:12px;background:var(--subtle);border-radius:var(--r-s)}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .kpi{padding:20px}.kpi .v{font-size:28px;line-height:36px;font-weight:600;letter-spacing:-.01em;margin:4px 0}
 .charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
-.charts>*,.kpis>*,.ucards>*,.form-layout>*,.grid2>*{min-width:0}
+.charts>*,.kpis>*,.form-layout>*,.grid2>*{min-width:0}
 svg{max-width:100%}
 .list-card{overflow:hidden}
 .rrow{display:grid;grid-template-columns:40px minmax(160px,1.6fr) 104px minmax(148px,1fr) minmax(230px,1.3fr) 20px;align-items:center;column-gap:24px;padding:16px 20px;border:0;border-bottom:1px solid var(--muted);background:var(--surface);width:100%;text-align:left}
@@ -239,7 +251,9 @@ textarea.input{height:auto;min-height:80px;padding:12px 16px;resize:vertical}
   .h1{font-size:22px;line-height:30px}
   .kpis{grid-template-columns:1fr 1fr;gap:12px}
   .kpi{padding:16px}.kpi .v{font-size:20px;line-height:28px}
-  .ucards{grid-template-columns:1fr}
+  .dq-row{flex-wrap:wrap;gap:12px;padding:14px 14px 14px 12px}
+  .dq-act{width:100%;padding-left:56px}.dq-act .btn{flex:1}
+  .dq-amt{display:none}
   .rrow{display:flex;gap:12px;padding:14px 16px;flex-wrap:nowrap}
   .rrow .when,.rrow .st,.rrow .chev{display:none}
   .cal{padding:16px 12px}.cal-grid{gap:4px}.cal-wd{padding:0;text-align:center;font-size:11px}
@@ -252,7 +266,6 @@ textarea.input{height:auto;min-height:80px;padding:12px 16px;resize:vertical}
   .banner{flex-wrap:wrap;padding:12px 16px;gap:12px}
   .banner .grow{flex:1 1 calc(100% - 56px)}
   .banner .ic{width:32px;height:32px}
-  .ucard>.row:first-child{flex-wrap:wrap}
   .grid2{grid-template-columns:1fr}
   .scroll-x{overflow-x:auto;flex-wrap:nowrap!important;scrollbar-width:none;margin:0 -16px;padding:0 16px}
   .onb{padding:16px;height:auto}.onb-card{padding:24px;max-height:none}.flow{flex-wrap:wrap;justify-content:center;row-gap:24px}.flow .arrow{display:none}.flow .n{flex:0 0 42%}
@@ -454,11 +467,6 @@ svg.icon{max-width:none}
   .toast .bar{top:auto}
 
   /* Dashboard: "1 waiting" under the title, "View all" stays on the right */
-  .ud-head{display:grid;grid-template-columns:1fr auto;column-gap:12px;row-gap:6px;align-items:center}
-  .ud-head h2{grid-column:1;grid-row:1}
-  .ud-head .ud-all{grid-column:2;grid-row:1;white-space:nowrap}
-  .ud-head .ud-count{grid-column:1;grid-row:2;justify-self:start}
-  .ud-head .grow{display:none}
 
   /* Filters: search + view switch on one line, then status tabs, Sort, categories */
   .filters-row>.grow{flex:1 1 0;order:1}
@@ -900,8 +908,6 @@ textarea.input.grow-text.one-line:focus,textarea.input.grow-text.one-line.err{pa
 /* Charges that already went through stay in the calendar (muted); a missed one (no decision) is red until answered */
 .cal-chip.past{background:var(--subtle);border-color:transparent;color:var(--text-2)}
 .cal-chip.past .logo.xs{opacity:.75}
-.ucard.missed{border-color:var(--danger-subtle);box-shadow:inset 3px 0 0 var(--danger)}
-.missed-reason .cb{color:var(--danger)}
 /* Show/hide password: an icon of fixed size that stays put (the press effect keeps its vertical centring) */
 .input-wrap .pw-eye{width:36px;height:36px;right:6px;border:0;background:transparent;color:var(--text-2);isolation:isolate}
 .input-wrap .pw-eye::before{content:'';position:absolute;inset:6px;border-radius:50%;background:transparent;z-index:-1;transition:background .15s}
